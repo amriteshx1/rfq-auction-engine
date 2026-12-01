@@ -6,6 +6,7 @@ A simplified RFQ system with open supplier quotes, L1/L2/L3 ranking, configurabl
 
 - [HLD and architecture diagram](docs/HLD.md)
 - [Database schema](docs/SCHEMA.md), Prisma schema, and SQL migration
+- [Vercel deployment instructions](docs/DEPLOYMENT.md)
 - Express / TypeScript backend in `backend`
 - React / TypeScript frontend in `frontend`
 
@@ -50,7 +51,7 @@ $env:TEST_DATABASE_URL = $env:DATABASE_URL
 npm test
 ```
 
-The production builds are emitted to `backend/dist` and `frontend/dist`. `npm run start -w backend` starts the built API. Serve the built frontend behind a web server that forwards `/api` to the API and falls back to `index.html` for client routes. Deployment infrastructure is outside this assignment.
+The production builds are emitted to `backend/dist` and `frontend/dist`. `npm run start -w backend` starts the built API locally. For Vercel, use the committed Services configuration and follow [the deployment guide](docs/DEPLOYMENT.md). Production builds apply database migrations and regenerate the Prisma client automatically.
 
 ## Verification notes
 
