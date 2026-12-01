@@ -345,7 +345,11 @@ body:has(.confirm-dialog[open]) { overflow: hidden; }
 .creation-dialog .field, .quote-dialog .field { gap: 4px; }
 .quote-dialog .field { margin-bottom: 12px; }
 .creation-dialog .field input, .creation-dialog .field select, .quote-dialog .field input { min-height: 38px; }
-.creation-dialog .dialog-actions { padding-top: 12px; }
+.creation-dialog[open] { display: flex; flex-direction: column; overflow: hidden; }
+.creation-dialog > .modal-heading { flex: none; }
+.creation-dialog form { display: flex; flex: 1 1 auto; flex-direction: column; min-height: 0; }
+.creation-fields { min-height: 0; overflow-y: auto; overscroll-behavior: contain; padding: 4px; margin: -4px; }
+.creation-dialog .dialog-actions { flex: none; padding-top: 12px; }
 .button-spinner { width: 16px; height: 16px; animation: spin .8s linear infinite; }
 @keyframes spin { to { transform: rotate(360deg); } }
 

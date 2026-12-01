@@ -179,6 +179,7 @@ function CreateRfq() {
         <button className="close-dialog" type="button" aria-label="Close RFQ form" disabled={busy} onClick={() => dialog.current?.close()}><X size={18}/></button>
       </header>
       <form onSubmit={submit}>
+        <div className="creation-fields">
         <fieldset disabled={busy} aria-busy={busy}>
           <section className="form-section">
             <h3>RFQ details</h3>
@@ -205,6 +206,7 @@ function CreateRfq() {
             <Field label="Extension trigger" error={fields.triggerType}><select name="triggerType">{Object.entries(triggerLabels).map(([key, label]) => <option value={key} key={key}>{label}</option>)}</select></Field>
           </section>
         </fieldset>
+        </div>
         {error && <Alert>{error}</Alert>}
         <div className="dialog-actions">
           <button type="button" className="button secondary" disabled={busy} onClick={() => dialog.current?.close()}>Cancel</button>
