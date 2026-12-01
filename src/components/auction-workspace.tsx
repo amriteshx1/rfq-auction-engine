@@ -3,7 +3,7 @@
 import React, { useEffect, useId, useRef, useState, type ReactNode, type FormEvent } from 'react';
 import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
-import { LoaderCircle, X, ArrowDownRight, ArrowRight, Check, Clock3, Gavel, Plus, Timer } from 'lucide-react';
+import { LoaderCircle, X, ArrowDownRight, ArrowLeft, ArrowRight, Check, Gavel, Plus, Timer } from 'lucide-react';
 import { api, ApiError } from './api';
 import { triggerLabels, type Rfq, type Detail, type Trigger, type Status, type Bid } from './types';
 
@@ -108,17 +108,13 @@ export function Shell({ children }: { children: ReactNode }) {
     <a className="skip-link" href="#main-content">Skip to content</a>
     <aside className="sidebar">
       <Link href="/" className="brand" aria-label="RFQ home">RFQ<span className="brand-period">/</span></Link>
-      <div className="workspace-label">Procurement</div>
       <nav aria-label="Main navigation">
         <NavigationLink href="/"><Gavel size={18} /> Auctions</NavigationLink>
       </nav>
-      <div className="sidebar-note"><strong>British Auction</strong><p>Open quotes with automatic extensions and a fixed final deadline</p></div>
-      <div className="sidebar-bottom"><span>RFQ auction system</span></div>
     </aside>
     <div className="main-shell">
-      <div className="topbar"><span>Procurement <span className="separator">/</span> <strong>British Auctions</strong></span><span className="topbar-note">Supplier bidding</span></div>
+      <div className="topbar"><span>Procurement <span className="separator">/</span> <strong>British Auctions</strong></span></div>
       <main id="main-content">{children}</main>
-      <footer><span>RFQ / British Auctions</span><span>All times shown in your local timezone</span></footer>
     </div>
   </div>;
 }
@@ -131,12 +127,12 @@ export function Listing() {
   const active = auctions.filter(r => currentStatus(r, now) === 'Active').length;
   const filtered = auctions.filter(r => filter === 'All auctions' || (filter === 'Active' ? currentStatus(r, now) === 'Active' : currentStatus(r, now) !== 'Active'));
   return <><PageHeader title="British Auctions" action={<CreateRfq/>}/>
-    {!data && !error ? <AuctionSkeleton/> : <><div className="stats"><div className="stat"><span>Total auctions</span><strong>{data ? String(auctions.length) : 'N/A'}</strong><small>British Auctions</small></div><div className="stat"><span>Active auctions</span><strong>{data ? String(active) : 'N/A'}</strong><small>Open or scheduled for bidding</small></div><div className="stat"><span>Supplier bids</span><strong>{data ? String(auctions.reduce((n, r) => n + r.bidCount, 0)) : 'N/A'}</strong><small>Quotes received</small></div></div>
-    <section className="panel"><div className="panel-toolbar"><div className="tabs">{['All auctions', 'Active', 'Closed'].map(tab => <button key={tab} onClick={() => setFilter(tab)} aria-pressed={filter === tab} className={filter === tab ? 'selected' : ''}>{tab}{tab === 'All auctions' && <span>{auctions.length}</span>}</button>)}</div><span className="live-label"><i className="live-dot"/> Refreshes every 2 seconds</span></div>{error && <Alert>{error} <button className="retry" onClick={refresh}>Try again</button></Alert>}
-      <div className="table-scroll" tabIndex={0} role="region" aria-label="Scrollable auction listing"><table aria-label="British Auctions"><thead><tr><th>RFQ / reference</th><th>Current lowest bid</th><th>Bid close time</th><th>Forced close time</th><th>Status</th><th><span className="sr-only">Open auction</span></th></tr></thead><tbody>{filtered.map(r => <tr key={r.id}><td><Link className="rfq-link" href={`/rfqs/${r.id}`}>{r.name}</Link><small className="reference">{r.referenceId}</small></td><td className="price">{money(r.lowestBid)}<small className="reference">{r.bidCount} bid{r.bidCount === 1 ? '' : 's'}</small></td><td>{dateTime(r.currentCloseAt)}<small className="reference">{now < new Date(r.bidStartAt).getTime() ? `Starts ${dateTime(r.bidStartAt)}` : 'Local time'}</small></td><td>{dateTime(r.forcedCloseAt)}<small className="reference">Hard deadline</small></td><td><Badge status={currentStatus(r, now)}/></td><td><Link className="icon-link" aria-label={`Open ${r.name}`} href={`/rfqs/${r.id}`}>View</Link></td></tr>)}</tbody></table></div>
+    {!data && !error ? <AuctionSkeleton/> : <><div className="stats"><div className="stat"><span>Total auctions</span><strong>{data ? String(auctions.length) : 'N/A'}</strong></div><div className="stat"><span>Active auctions</span><strong>{data ? String(active) : 'N/A'}</strong></div><div className="stat"><span>Supplier bids</span><strong>{data ? String(auctions.reduce((n, r) => n + r.bidCount, 0)) : 'N/A'}</strong></div></div>
+    <section className="panel"><div className="panel-toolbar"><div className="tabs">{['All auctions', 'Active', 'Closed'].map(tab => <button key={tab} onClick={() => setFilter(tab)} aria-pressed={filter === tab} className={filter === tab ? 'selected' : ''}>{tab}{tab === 'All auctions' && <span>{auctions.length}</span>}</button>)}</div></div>{error && <Alert>{error} <button className="retry" onClick={refresh}>Try again</button></Alert>}
+      <div className="table-scroll" tabIndex={0} role="region" aria-label="Scrollable auction listing"><table aria-label="British Auctions"><thead><tr><th>RFQ / reference</th><th>Current lowest bid</th><th>Bid close time</th><th>Forced close time</th><th>Status</th><th><span className="sr-only">Open auction</span></th></tr></thead><tbody>{filtered.map(r => <tr key={r.id}><td><Link className="rfq-link" href={`/rfqs/${r.id}`}>{r.name}</Link><small className="reference">{r.referenceId}</small></td><td className="price">{money(r.lowestBid)}<small className="reference">{r.bidCount} bid{r.bidCount === 1 ? '' : 's'}</small></td><td>{dateTime(r.currentCloseAt)}{now < new Date(r.bidStartAt).getTime() && <small className="reference">Starts {dateTime(r.bidStartAt)}</small>}</td><td>{dateTime(r.forcedCloseAt)}</td><td><Badge status={currentStatus(r, now)}/></td><td className="row-action"><Link className="icon-link" aria-label={`Open ${r.name}`} href={`/rfqs/${r.id}`}>View</Link></td></tr>)}</tbody></table></div>
       {data && filtered.length === 0 && <div className="empty"><h3>{auctions.length ? 'No auctions in this view' : 'No auctions yet'}</h3><p>{auctions.length ? 'Choose another tab to see your auctions.' : 'Create an RFQ to open bidding.'}</p></div>}
-      <div className="table-footer"><span>{data ? filtered.length : 'N/A'} auction{filtered.length === 1 ? '' : 's'}</span><span><Clock3 size={13}/> All times in your local timezone</span></div>
-    </section></>}<div className="explainer"><span className="explainer-icon"><Timer size={23}/></span><div><strong>How auction extensions work</strong><p>Qualifying bids near closing extend the auction automatically — always within the forced close time.</p></div><span className="explainer-tag">British Auction</span></div></>;
+      <div className="table-footer"><span>{data ? filtered.length : 'N/A'} auction{filtered.length === 1 ? '' : 's'}</span><span>Local timezone</span></div>
+    </section></>}</>;
 }
 
 function CreateRfq() {
@@ -183,8 +179,8 @@ function CreateRfq() {
         <fieldset disabled={busy} aria-busy={busy}>
           <section className="form-section">
             <h3>RFQ details</h3>
+            <Field label="RFQ name" error={fields.name}><input ref={firstField} name="name" required maxLength={200}/></Field>
             <div className="form-grid">
-              <Field label="RFQ name" error={fields.name}><input ref={firstField} name="name" required maxLength={200}/></Field>
               <Field label="Reference ID" error={fields.referenceId}><input name="referenceId" required maxLength={80}/></Field>
               <Field label="Pickup / service date" error={fields.serviceDate}><input type="date" name="serviceDate" required/></Field>
             </div>
@@ -194,14 +190,14 @@ function CreateRfq() {
             <div className="form-grid">
               <Field label="Bid start date &amp; time" error={fields.bidStartAt}><input type="datetime-local" name="bidStartAt" required/></Field>
               <Field label="Bid close date &amp; time" error={fields.bidCloseAt}><input type="datetime-local" name="bidCloseAt" required/></Field>
-              <Field label="Forced bid close date &amp; time" error={fields.forcedCloseAt} hint="Must be later than the bid close time."><input type="datetime-local" name="forcedCloseAt" required/></Field>
             </div>
+            <Field label="Forced bid close date &amp; time" error={fields.forcedCloseAt} hint="Must be later than bid close time."><input type="datetime-local" name="forcedCloseAt" required/></Field>
           </section>
           <section className="form-section">
             <h3>British Auction rules</h3>
             <div className="form-grid">
-              <Field label="Trigger window · X minutes" error={fields.triggerWindowMinutes}><input type="number" name="triggerWindowMinutes" min="1" max="525600" step="1" defaultValue="10" required/></Field>
-              <Field label="Extension duration · Y minutes" error={fields.extensionMinutes}><input type="number" name="extensionMinutes" min="1" max="525600" step="1" defaultValue="5" required/></Field>
+              <Field label="Trigger window (min)" error={fields.triggerWindowMinutes}><input type="number" name="triggerWindowMinutes" min="1" max="525600" step="1" defaultValue="10" required/></Field>
+              <Field label="Extension duration (min)" error={fields.extensionMinutes}><input type="number" name="extensionMinutes" min="1" max="525600" step="1" defaultValue="5" required/></Field>
             </div>
             <Field label="Extension trigger" error={fields.triggerType}><select name="triggerType">{Object.entries(triggerLabels).map(([key, label]) => <option value={key} key={key}>{label}</option>)}</select></Field>
           </section>
@@ -225,28 +221,29 @@ export function AuctionDetails({ id }: { id: string }) {
   const { data, error, offset, refresh } = useLive<Detail>(`/rfqs/${id}`);
   const now = useNow(offset);
   const [showHistory, setShowHistory] = useState(false);
-  if (!data) return <>{error ? <Alert>{error} <button className="retry" onClick={refresh}>Try again</button></Alert> : <AuctionSkeleton detail/>}<Link className="back-link" href="/">Return to auctions</Link></>;
+  const [notice, setNotice] = useState('');
+  if (!data) return <>{error ? <Alert>{error} <button className="retry" onClick={refresh}>Try again</button></Alert> : <AuctionSkeleton detail/>}<Link className="back-link" href="/"><ArrowLeft size={15}/> Return to auctions</Link></>;
   const status = currentStatus(data, now);
   const waiting = now < new Date(data.bidStartAt).getTime();
   const open = status === 'Active' && !waiting;
   const remaining = Math.max(0, Math.ceil((new Date(waiting ? data.bidStartAt : data.currentCloseAt).getTime() - now) / 1000));
   const countdown = `${Math.floor(remaining / 3600).toString().padStart(2, '0')}:${Math.floor(remaining % 3600 / 60).toString().padStart(2, '0')}:${(remaining % 60).toString().padStart(2, '0')}`;
-  return <><Link className="back-link" href="/"> All auctions</Link><PageHeader eyebrow={data.referenceId} title={data.name} description={`Pickup / service date · ${dateOnly(data.serviceDate)}`} status={status}/>{error && <Alert>{error} Displayed data may be out of date.</Alert>}
-    <div className="auction-summary"><div><span className="eyebrow">Current lowest bid</span><strong>{money(data.rankings[0]?.totalPrice)}</strong><small>{data.rankings[0]?.supplier.carrierName ?? 'Awaiting the first supplier quote'}</small></div><div><span className="eyebrow">{waiting ? 'Bidding starts in' : status === 'Active' ? 'Time to current close' : 'Bidding complete'}</span><strong className="countdown" aria-label="Auction countdown">{status === 'Active' ? countdown : 'Closed'}</strong><small>{data.bids.length} bid{data.bids.length === 1 ? '' : 's'} · {data.rankings.length} supplier{data.rankings.length === 1 ? '' : 's'}</small></div><div className="deadline-summary"><span>Current close <strong>{dateTime(data.currentCloseAt)}</strong></span><span>Forced close <strong>{dateTime(data.forcedCloseAt)}</strong></span><span>Bid start <strong>{dateTime(data.bidStartAt)}</strong></span><span>Original close <strong>{dateTime(data.originalCloseAt)}</strong></span></div></div>
-    <div className="config-strip"><Gavel size={19}/><strong>British Auction</strong><span>Window <b>{data.triggerWindowMinutes} min</b></span><span>Extension <b>{data.extensionMinutes} min</b></span><span>Trigger <b>{triggerLabels[data.triggerType as Trigger]}</b></span></div>
-    <section className="panel"><div className="panel-toolbar"><div className="tabs"><button aria-pressed={!showHistory} className={!showHistory ? 'selected' : ''} onClick={() => setShowHistory(false)}>Supplier rankings <span>{data.rankings.length}</span></button><button aria-pressed={showHistory} className={showHistory ? 'selected' : ''} onClick={() => setShowHistory(true)}>Bid history <span>{data.bids.length}</span></button></div><QuoteForm rfqId={data.id} open={open} disabledReason={waiting ? `Bidding opens ${dateTime(data.bidStartAt)}` : 'This auction is closed'} onSuccess={refresh}/></div><QuoteTable bids={showHistory ? [...data.bids].reverse() : data.rankings} history={showHistory}/>{!data.bids.length && <div className="empty compact"><h3>No supplier quotes yet</h3><p>Submit the first quote to establish the supplier ranking</p></div>}<div className="table-footer"><span>{showHistory ? 'All submissions · newest first' : 'Ranked by total charges · lowest first'}</span><span>All charges use the same currency</span></div></section>
-    <div className="detail-bottom"><section className="panel activity-panel"><h2>Auction activity</h2><p className="section-description">Every bid and extension, in order.</p><ol className="activity-list" tabIndex={0} aria-label="Auction activity log">{data.activityLogs.map(log => <li key={log.id} className={log.eventType === 'TIME_EXTENDED' ? 'extension-event' : ''}><span className="event-icon">{log.eventType === 'TIME_EXTENDED' ? <Timer size={15}/> : <ArrowDownRight size={15}/>}</span><div><strong>{log.eventType === 'TIME_EXTENDED' ? 'Auction extended' : 'Quote submitted'}</strong><p>{log.reason}</p>{log.newCloseAt && <p className="extension-times">{dateTime(log.previousCloseAt!)} <ArrowRight size={12}/> {dateTime(log.newCloseAt)}</p>}<time>{dateTime(log.occurredAt)}</time></div></li>)}</ol>{!data.activityLogs.length && <p className="muted">Activity will appear after the first bid.</p>}</section></div></>;
+  return <><Link className="back-link" href="/"><ArrowLeft size={15}/> All auctions</Link><PageHeader eyebrow={data.referenceId} title={data.name} description={`Pickup / service date · ${dateOnly(data.serviceDate)}`} status={status}/>{error && <Alert>{error} Displayed data may be out of date.</Alert>}
+    <div className="auction-summary"><div><span className="eyebrow">Current lowest bid</span><strong>{money(data.rankings[0]?.totalPrice)}</strong><small>{data.rankings[0]?.supplier.carrierName ?? 'Awaiting first quote'}</small></div><div><span className="eyebrow">{waiting ? 'Bidding starts in' : status === 'Active' ? 'Time to current close' : 'Bidding complete'}</span><strong className="countdown" aria-label="Auction countdown">{status === 'Active' ? countdown : 'Closed'}</strong><small>{data.bids.length} bid{data.bids.length === 1 ? '' : 's'} · {data.rankings.length} supplier{data.rankings.length === 1 ? '' : 's'}</small></div><div className="deadline-summary"><span>Current close <strong>{dateTime(data.currentCloseAt)}</strong></span><span>Forced close <strong>{dateTime(data.forcedCloseAt)}</strong></span><span>Bid start <strong>{dateTime(data.bidStartAt)}</strong></span><span>Original close <strong>{dateTime(data.originalCloseAt)}</strong></span></div></div>
+    <div className="config-strip"><span>Trigger window <b>{data.triggerWindowMinutes} min</b></span><span>Extension <b>{data.extensionMinutes} min</b></span><span>Trigger <b>{triggerLabels[data.triggerType as Trigger]}</b></span></div>
+    {notice && <div className="success" role="status"><Check size={16}/><span>{notice}</span></div>}
+    <section className="panel"><div className="panel-toolbar"><div className="tabs"><button aria-pressed={!showHistory} className={!showHistory ? 'selected' : ''} onClick={() => setShowHistory(false)}>Supplier rankings <span>{data.rankings.length}</span></button><button aria-pressed={showHistory} className={showHistory ? 'selected' : ''} onClick={() => setShowHistory(true)}>Bid history <span>{data.bids.length}</span></button></div><QuoteForm rfqId={data.id} open={open} disabledReason={waiting ? `Bidding opens ${dateTime(data.bidStartAt)}` : 'This auction is closed'} onSuccess={message => { setNotice(message); refresh(); }}/></div><QuoteTable bids={showHistory ? [...data.bids].reverse() : data.rankings} history={showHistory}/>{!data.bids.length && <div className="empty compact"><h3>No supplier quotes yet</h3><p>Submit the first quote to establish the supplier ranking.</p></div>}<div className="table-footer"><span>{showHistory ? 'All submissions · newest first' : 'Ranked by total charges · lowest first'}</span></div></section>
+    <div className="detail-bottom"><section className="panel activity-panel"><h2>Auction activity</h2><ol className="activity-list" tabIndex={0} aria-label="Auction activity log">{data.activityLogs.map(log => <li key={log.id} className={log.eventType === 'TIME_EXTENDED' ? 'extension-event' : ''}><span className="event-icon">{log.eventType === 'TIME_EXTENDED' ? <Timer size={15}/> : <ArrowDownRight size={15}/>}</span><div><strong>{log.eventType === 'TIME_EXTENDED' ? 'Auction extended' : 'Quote submitted'}</strong><p>{log.reason}</p>{log.newCloseAt && <p className="extension-times">{dateTime(log.previousCloseAt!)} <ArrowRight size={12}/> {dateTime(log.newCloseAt)}</p>}<time>{dateTime(log.occurredAt)}</time></div></li>)}</ol>{!data.activityLogs.length && <p className="muted">Activity will appear after the first bid.</p>}</section></div></>;
 }
 
 function QuoteForm({ rfqId, open, disabledReason, onSuccess }: {
-  rfqId: string; open: boolean; disabledReason: string; onSuccess: () => void;
+  rfqId: string; open: boolean; disabledReason: string; onSuccess: (message: string) => void;
 }) {
   const dialog = useRef<HTMLDialogElement>(null);
   const carrierInput = useRef<HTMLInputElement>(null);
   const submitting = useRef(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
-  const [success, setSuccess] = useState('');
   const [fields, setFields] = useState<Record<string, string[]>>({});
   const [charges, setCharges] = useState(['', '', '']);
   const title = useId();
@@ -255,7 +252,6 @@ function QuoteForm({ rfqId, open, disabledReason, onSuccess }: {
   function showForm() {
     setError('');
     setFields({});
-    setSuccess('');
     dialog.current?.showModal();
     carrierInput.current?.focus();
   }
@@ -269,6 +265,7 @@ function QuoteForm({ rfqId, open, disabledReason, onSuccess }: {
     setBusy(true);
     setError('');
     setFields({});
+    let successMessage = '';
     try {
       const result = await api<{ extended: boolean }>(`/rfqs/${rfqId}/bids`, {
         ...values, transitTimeDays: Number(values.transitTimeDays),
@@ -276,14 +273,14 @@ function QuoteForm({ rfqId, open, disabledReason, onSuccess }: {
       form.reset();
       setCharges(['', '', '']);
       dialog.current?.close();
-      setSuccess(result.extended ? 'Quote accepted. The auction close time has been extended.' : 'Quote accepted. Supplier rankings have been updated.');
+      successMessage = result.extended ? 'Quote accepted. Auction close time extended.' : 'Quote accepted. Rankings updated.';
     } catch (error) {
       setError(error instanceof Error ? error.message : 'Unable to submit quote');
       if (error instanceof ApiError) setFields(error.fields);
     } finally {
       submitting.current = false;
       setBusy(false);
-      onSuccess();
+      onSuccess(successMessage);
     }
   }
 
@@ -292,10 +289,9 @@ function QuoteForm({ rfqId, open, disabledReason, onSuccess }: {
       <Plus size={16}/> Submit quote
     </button>
     {!open && <small id={description} className="muted">{disabledReason}</small>}
-    {success && <div className="success" role="status"><Check size={16}/>{success}</div>}
     <dialog ref={dialog} className="confirm-dialog quote-dialog" aria-labelledby={title} onCancel={event => { if (submitting.current) event.preventDefault(); }}>
       <header className="modal-heading">
-        <div><h2 id={title}>Submit supplier quote</h2><p>Returning suppliers must use the same carrier name and lower their previous total.</p></div>
+        <h2 id={title}>Submit supplier quote</h2>
         <button className="close-dialog" type="button" aria-label="Close quote form" disabled={busy} onClick={() => dialog.current?.close()}><X size={20}/></button>
       </header>
       <form aria-label="Submit supplier quote" onSubmit={submit}>
