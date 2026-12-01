@@ -21,6 +21,9 @@ async function create(request: APIRequestContext, overrides: Record<string, unkn
 async function detail(request: APIRequestContext, id: string) { return (await request.get(`/api/rfqs/${id}`)).json(); }
 async function submit(page: Page, name: string, freight = '100') {
   const form = page.getByRole('form', { name: 'Submit supplier quote' });
+  if (!(await form.isVisible())) {
+    await page.getByRole('button', { name: 'Submit quote', exact: true }).click();
+  }
   await form.getByLabel('Carrier name').fill(name);
   await form.getByLabel('Freight charges', { exact: true }).fill(freight);
   await form.getByLabel('Origin charges', { exact: true }).fill('10');
@@ -28,8 +31,7 @@ async function submit(page: Page, name: string, freight = '100') {
   await form.getByLabel('Transit time').fill('7');
   await form.getByLabel('Quote valid until').fill('2027-01-10');
   const pending = page.waitForResponse(response => response.url().endsWith('/bids') && response.request().method() === 'POST');
-  await form.getByRole('button', { name: 'Submit quote', exact: true }).click();
-  await page.getByRole('dialog', { name: 'Review your quote' }).getByRole('button', { name: 'Confirm submission' }).click();
+  await form.getByRole('button', { name: 'Confirm submission' }).click();
   return pending;
 }
 async function fillRfq(page: Page, reference: string) {
@@ -181,6 +183,52 @@ test('listing filters, route refresh, missing records, and network recovery', as
   await expect(page.getByRole('main').getByRole('alert')).toContainText('RFQ not found');
   await page.getByRole('link', { name: 'Return to auctions' }).click();
   await expect(page.getByRole('heading', { name: 'British Auctions', exact: true })).toBeVisible();
+});
+
+test('auction skeletons and the quote modal handle pending and failed requests', async ({ page, request }, info) => {
+  const rfq = await create(request);
+  for (const [path, message] of [['/', 'Loading auctions…'], [`/rfqs/${rfq.id}`, 'Loading auction…']]) {
+    const endpoint = `**/api${path === '/' ? '/rfqs' : path}`;
+    const load = Promise.withResolvers<void>();
+    await page.route(endpoint, async route => {
+      await load.promise;
+      await route.continue();
+    });
+    await page.goto(path);
+    const skeleton = page.getByRole('status').filter({ hasText: message });
+    try {
+      await expect(skeleton.locator('.skeleton').first()).toBeVisible();
+    } finally {
+      load.resolve();
+    }
+    await expect(skeleton).toHaveCount(0);
+    await page.unroute(endpoint);
+  }
+  const trigger = page.getByRole('button', { name: 'Submit quote', exact: true });
+  const modal = page.getByRole('dialog', { name: 'Submit supplier quote' });
+  await expect(modal).toBeHidden();
+  await trigger.click();
+  await expect(modal.getByLabel('Carrier name')).toBeFocused();
+  await page.keyboard.press('Escape');
+  await expect(modal).toBeHidden();
+  await expect(trigger).toBeFocused();
+
+  const send = Promise.withResolvers<void>();
+  await page.route(`**/api/rfqs/${rfq.id}/bids`, async route => {
+    await send.promise;
+    await route.fulfill({ status: 503, json: { message: 'Could not submit the quote' } });
+  });
+  const pending = submit(page, 'Northstar Freight');
+  try {
+    await expect(modal.getByRole('button', { name: 'Submitting…' })).toBeDisabled();
+  } finally {
+    send.resolve();
+  }
+  expect((await pending).status()).toBe(503);
+  await expect(modal.getByRole('alert')).toContainText('Could not submit the quote');
+  await expect(modal.getByLabel('Carrier name')).toHaveValue('Northstar Freight');
+  await modal.getByRole('button', { name: 'Cancel' }).click();
+  await expect(trigger).toBeFocused();
 });
 
 test('readability, responsive layouts, keyboard focus, and screenshots', async ({ page, request }, info) => {
