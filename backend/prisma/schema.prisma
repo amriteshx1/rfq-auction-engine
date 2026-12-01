@@ -1,0 +1,89 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+enum TriggerType {
+  BID_RECEIVED
+  ANY_RANK_CHANGE
+  L1_CHANGE
+}
+
+enum EventType {
+  BID_SUBMITTED
+  TIME_EXTENDED
+}
+
+model Rfq {
+  id                  String        @id @default(uuid()) @db.Uuid
+  referenceId         String        @unique @db.VarChar(80)
+  name                String        @db.VarChar(200)
+  bidStartAt          DateTime      @db.Timestamptz(3)
+  originalCloseAt     DateTime      @db.Timestamptz(3)
+  currentCloseAt      DateTime      @db.Timestamptz(3)
+  forcedCloseAt       DateTime      @db.Timestamptz(3)
+  serviceDate         DateTime      @db.Date
+  triggerWindowMinutes Int
+  extensionMinutes    Int
+  triggerType         TriggerType
+  createdAt           DateTime      @default(now()) @db.Timestamptz(3)
+  suppliers           Supplier[]
+  bids                Bid[]
+  activityLogs        ActivityLog[]
+
+  @@index([createdAt])
+  @@map("rfqs")
+}
+
+model Supplier {
+  id             String @id @default(uuid()) @db.Uuid
+  rfqId          String @db.Uuid
+  carrierName    String @db.VarChar(200)
+  normalizedName String @db.VarChar(200)
+  rfq            Rfq    @relation(fields: [rfqId], references: [id])
+  bids           Bid[]
+
+  @@unique([rfqId, normalizedName])
+  @@unique([id, rfqId])
+  @@map("suppliers")
+}
+
+model Bid {
+  id                 String        @id @default(uuid()) @db.Uuid
+  rfqId              String        @db.Uuid
+  supplierId         String        @db.Uuid
+  freightCharges     Decimal       @db.Decimal(18, 2)
+  originCharges      Decimal       @db.Decimal(18, 2)
+  destinationCharges Decimal       @db.Decimal(18, 2)
+  totalPrice         Decimal       @db.Decimal(18, 2)
+  transitTimeDays     Int
+  validUntil         DateTime      @db.Date
+  submittedAt        DateTime      @db.Timestamptz(3)
+  rfq                Rfq           @relation(fields: [rfqId], references: [id])
+  supplier           Supplier      @relation(fields: [supplierId, rfqId], references: [id, rfqId])
+  activityLogs       ActivityLog[]
+
+  @@unique([id, rfqId])
+  @@index([rfqId, submittedAt, id])
+  @@index([supplierId, submittedAt])
+  @@map("bids")
+}
+
+model ActivityLog {
+  id              String    @id @default(uuid()) @db.Uuid
+  rfqId           String    @db.Uuid
+  bidId           String    @db.Uuid
+  eventType       EventType
+  occurredAt      DateTime   @db.Timestamptz(3)
+  reason          String
+  previousCloseAt DateTime? @db.Timestamptz(3)
+  newCloseAt      DateTime? @db.Timestamptz(3)
+  rfq             Rfq       @relation(fields: [rfqId], references: [id])
+  bid             Bid       @relation(fields: [bidId, rfqId], references: [id, rfqId])
+
+  @@index([rfqId, occurredAt])
+  @@map("activity_logs")
+}
