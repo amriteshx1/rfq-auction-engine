@@ -247,3 +247,34 @@ fieldset:disabled { opacity: .65; }
   .section-title { flex-wrap: wrap; }
 }
 @media (prefers-reduced-motion: reduce) { *, *::before, *::after { scroll-behavior: auto !important; transition: none !important; } }
+
+/* Monochrome interface */
+:root { color: #171717; background: #fafafa; --ink: #171717; --secondary: #525252; --muted: #666; --border: #dedede; --accent: #171717; --soft: #f4f4f4; }
+.sidebar { background: #f2f2f2; }
+nav a.active, nav a:hover { background: #e4e4e4; }
+.primary { background: #171717; color: #fff; }
+.primary:hover { background: #333; }
+button:focus-visible, a:focus-visible { outline-color: #555; }
+.field input:focus, .field select:focus { border-color: #171717; outline-color: #bbb; }
+.badge.active, .badge.forced, .badge { background: #ededed; color: #222; }
+.success, .alert { background: #f5f5f5; border-color: #aaa; color: #171717; }
+.field small { color: #333; }
+tr:has(.rank.leader) { background: #f2f2f2; }
+.extension-event .event-icon { background: #ededed; color: #222; }
+.deadline-summary span:nth-child(2) { border-color: #333; }
+.icon-link { border-color: #777; }
+.retry { border: 0; padding: 0; background: transparent; color: inherit; text-decoration: underline; font-weight: 600; }
+.confirm-dialog { width: min(480px, calc(100% - 32px)); border: 1px solid #ccc; border-radius: 12px; padding: 28px; color: #171717; box-shadow: 0 16px 48px #0003; }
+.confirm-dialog::backdrop { background: #0009; }
+.confirm-dialog h2 { margin-bottom: 8px; }
+.confirm-dialog p { margin-bottom: 20px; }
+.confirm-dialog dl { margin: 0 0 24px; }
+.confirm-dialog dl div { display: flex; justify-content: space-between; gap: 16px; padding: 12px 0; border-bottom: 1px solid #e5e5e5; }
+.confirm-dialog dt { color: #555; }
+.confirm-dialog dd { margin: 0; text-align: right; overflow-wrap: anywhere; }
+.dialog-actions { display: flex; justify-content: flex-end; gap: 12px; flex-wrap: wrap; }
+.field.invalid input, .field.invalid select { border-color: #555; }
+.field input::placeholder { color: #707070; }
+.guidance { border-color: #aaa; }
+.secondary:hover, tbody tr:hover { background: #f5f5f5; border-color: #aaa; }
+.field select { background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 24 24' fill='none' stroke='%23525252' stroke-width='1.5'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E"); }

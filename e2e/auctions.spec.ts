@@ -29,6 +29,7 @@ async function submit(page: Page, name: string, freight = '100') {
   await form.getByLabel('Quote valid until').fill('2027-01-10');
   const pending = page.waitForResponse(response => response.url().endsWith('/bids') && response.request().method() === 'POST');
   await form.getByRole('button', { name: 'Submit quote', exact: true }).click();
+  await page.getByRole('dialog', { name: 'Review your quote' }).getByRole('button', { name: 'Confirm submission' }).click();
   return pending;
 }
 async function fillRfq(page: Page, reference: string) {
@@ -57,16 +58,19 @@ test('RFQ creation, required fields, invalid timing, and duplicate references', 
   await fillRfq(page, reference);
   await page.getByLabel('Forced bid close date & time', { exact: true }).fill(localInput(600_000));
   await page.getByRole('button', { name: 'Create RFQ', exact: true }).click();
+  await page.getByRole('button', { name: 'Confirm creation' }).click();
   await expect(page.getByText('Forced close must be strictly after bid close')).toBeVisible();
   await page.getByLabel('Forced bid close date & time', { exact: true }).fill(localInput(1_200_000));
   await page.getByLabel('Extension trigger', { exact: true }).selectOption('L1_CHANGE');
   await page.getByRole('button', { name: 'Create RFQ', exact: true }).click();
+  await page.getByRole('button', { name: 'Confirm creation' }).click();
   await expect(page).toHaveURL(/\/rfqs\/[\da-f-]{36}$/);
   await expect(page.getByRole('heading', { name: 'Chennai to Singapore · Air freight' })).toBeVisible();
   await expect(page.getByText('Lowest bidder (L1) change', { exact: true })).toBeVisible();
   await page.getByRole('navigation').getByRole('link', { name: 'Create RFQ' }).click();
   await fillRfq(page, reference);
   await page.getByRole('button', { name: 'Create RFQ', exact: true }).click();
+  await page.getByRole('button', { name: 'Confirm creation' }).click();
   await expect(page.getByText('Choose a unique reference ID')).toBeVisible();
 });
 
@@ -174,7 +178,7 @@ test('listing filters, route refresh, missing records, and network recovery', as
   await page.unroute(`**/api/rfqs/${active.id}`);
   await expect(page.getByRole('main').getByRole('alert')).toHaveCount(0);
   await page.goto(`/rfqs/${randomUUID()}`);
-  await expect(page.getByRole('main').getByRole('alert')).toHaveText('RFQ not found');
+  await expect(page.getByRole('main').getByRole('alert')).toContainText('RFQ not found');
   await page.getByRole('link', { name: 'Return to auctions' }).click();
   await expect(page.getByRole('heading', { name: 'British Auctions', exact: true })).toBeVisible();
 });
