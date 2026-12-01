@@ -249,7 +249,7 @@ test('readability, responsive layouts, keyboard focus, and screenshots', async (
     }
     if (name === 'details') await expect(page.getByRole('table', { name: 'Supplier rankings', exact: true }).locator('tbody tr')).toHaveCount(2);
     await page.evaluate(() => document.fonts.ready);
-    expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth), `${name}: no page-level horizontal overflow`).toBe(true);
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth), `${name}: no page-level horizontal overflow`).toBe(true);
     const smallText = await page.locator('input, select, th, td, .badge, .field>label').evaluateAll(elements => elements.filter(el => parseFloat(getComputedStyle(el).fontSize) < 14).map(el => el.textContent));
     expect(smallText, `${name}: readable task-critical text`).toEqual([]);
     const accessibility = await new AxeBuilder({ page }).withTags(['wcag2a', 'wcag2aa', 'wcag21aa']).analyze();

@@ -71,7 +71,7 @@ main { padding: 40px 32px 64px; width: 100%; max-width: 1600px; margin: 0 auto; 
 .tabs button span { font-family: var(--mono); font-size: .8125rem; color: var(--muted); }
 .live-label { font-size: .8125rem; color: var(--muted); white-space: nowrap; }
 .live-dot { display: none; }
-.table-scroll { overflow-x: auto; overscroll-behavior-x: contain; }
+.table-scroll { position: relative; overflow-x: auto; overscroll-behavior-x: contain; }
 .table-scroll:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
 table { width: 100%; border-collapse: collapse; text-align: left; white-space: nowrap; }
 th { padding: 16px 20px; color: var(--secondary); background: #f7f9f9; font-size: .875rem; font-weight: 400; border-bottom: 1px solid var(--border); }
