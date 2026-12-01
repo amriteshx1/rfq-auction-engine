@@ -34,4 +34,8 @@ For Preview deployments, configure a separate database if possible. Previews do 
 
 If the build fails, check the first error in the backend service log. Missing `DATABASE_URL`, database connectivity/TLS, and migration errors must be resolved before the backend can serve traffic. Do not run a schema reset on a deployed database.
 
+### Native build dependencies
+
+The lockfile includes Rollup and esbuild optional packages for Linux and Windows. Vercel's Linux build needs `@rollup/rollup-linux-x64-gnu`; a lockfile regenerated from an existing Windows `node_modules` tree can accidentally omit it. Regenerate a lockfile from a clean dependency tree, retain all platform entries, and verify a clean Linux `npm ci` and build before committing it. Avoid regenerating the lockfile while retaining an existing platform-specific dependency tree.
+
 Reference: [Vercel Services](https://vercel.com/docs/services), [service routing](https://vercel.com/docs/services/routing), [Express deployment](https://vercel.com/docs/frameworks/backend/express), and [Prisma on Vercel](https://www.prisma.io/docs/orm/v7/prisma-client/deployment/serverless/deploy-to-vercel).
