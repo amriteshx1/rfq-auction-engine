@@ -2,14 +2,128 @@
 
 A single Next.js application for RFQ creation, open supplier quotes, L1/L2/L3 ranking, automatic auction extensions, forced closure, and an activity trail.
 
-## Architecture and deliverables
+## Assignment deliverables
 
-- Next.js App Router pages in `src/app` and interactive screens in `src/components`
-- Next.js API route handlers in `src/app/api`, with auction transactions in `src/server`
-- PostgreSQL schema and unchanged migration history in `prisma`
-- [HLD and architecture diagram](docs/HLD.md), [schema design](docs/SCHEMA.md), [deployment guide](docs/DEPLOYMENT.md), and [verification notes](docs/VERIFICATION.md)
+| Required deliverable | Included in this submission |
+| --- | --- |
+| Simple HLD with architecture diagram | [Architecture and request flow below](#high-level-design-hld), plus the [detailed HLD](docs/HLD.md) |
+| Schema design for database tables | [Table relationships and fields below](#database-schema-design), the [schema notes](docs/SCHEMA.md), [Prisma schema](prisma/schema.prisma), and [SQL migration](prisma/migrations/20261201000000_initial/migration.sql) |
+| Backend code | [Next.js API route handlers](src/app/api) and [auction logic, validation, and database transactions](src/server) |
+| Frontend code | [Next.js pages and layout](src/app) and [interactive forms, auction tables, and activity log](src/components) |
 
-The UI and API share one application, one domain, one package.json, and one deployment. The API paths remain `/api/health`, `/api/rfqs`, `/api/rfqs/:id`, and `/api/rfqs/:id/bids`.
+## High-level design (HLD)
+
+The UI and API share one Next.js application, one domain, one package.json, and one deployment. PostgreSQL stores the auction state and bid history.
+
+```mermaid
+flowchart LR
+    Browser[Buyer / supplier browser]
+    subgraph App[Next.js application]
+        Pages[App Router pages and React components]
+        API[API route handlers]
+        Rules[Validation, ranking, and extension rules]
+        Data[Prisma transactions]
+        Pages -->|JSON requests / 2-second polling| API
+        API --> Rules
+        Rules --> Data
+    end
+    Browser --> Pages
+    Data --> DB[(PostgreSQL)]
+```
+
+### Responsibilities and bid flow
+
+- **Frontend:** RFQ creation, auction listing, quote submission, supplier rankings, current/forced deadlines, and activity history. A countdown updates every second; auction data refreshes every two seconds.
+- **API and auction services:** validate dates and quote fields, calculate decimal totals, rank suppliers, enforce bidding windows, and evaluate the selected extension trigger.
+- **Database:** persist RFQs, suppliers, every accepted quote, and bid/extension events. Constraints protect date ordering, charge totals, and table relationships.
+
+For each bid, the server locks the RFQ row in a transaction, reads database time **after acquiring the lock**, and rejects bidding before start or at/after the current close. It records the quote, compares supplier rankings before and after the bid, and evaluates the configured trigger against `[current close - X minutes, current close)`.
+
+When the trigger matches:
+
+```text
+new close = min(current close + Y minutes, forced close)
+```
+
+The bid, any deadline change, and activity events commit together. Concurrent bids for the same RFQ are serialized by the row lock. Status is derived from server time: **Active** before the current close, **Closed** at an ordinary deadline, or **Force Closed** once the forced deadline is reached after extensions have pushed the current close up to it. A normally closed auction stays Closed when the forced time later passes.
+
+| API | Purpose |
+| --- | --- |
+| `POST /api/rfqs` | Create an RFQ and its British Auction configuration |
+| `GET /api/rfqs` | List auctions, lowest bids, deadlines, and status |
+| `GET /api/rfqs/:id` | Fetch configuration, supplier ranks, quotes, and activity |
+| `POST /api/rfqs/:id/bids` | Submit a quote and evaluate extensions atomically |
+| `GET /api/health` | Check database connectivity |
+
+See [the detailed HLD](docs/HLD.md) for API fields, trigger semantics, tie handling, and validation behavior.
+
+## Database schema design
+
+```mermaid
+erDiagram
+    rfqs ||--o{ suppliers : identifies
+    rfqs ||--o{ bids : receives
+    suppliers ||--o{ bids : submits
+    rfqs ||--o{ activity_logs : records
+    bids ||--o{ activity_logs : produces
+
+    rfqs {
+        uuid id PK
+        varchar referenceId UK
+        varchar name
+        timestamptz bidStartAt
+        timestamptz originalCloseAt
+        timestamptz currentCloseAt
+        timestamptz forcedCloseAt
+        date serviceDate
+        int triggerWindowMinutes
+        int extensionMinutes
+        enum triggerType
+        timestamptz createdAt
+    }
+    suppliers {
+        uuid id PK
+        uuid rfqId FK
+        varchar carrierName
+        varchar normalizedName
+    }
+    bids {
+        uuid id PK
+        uuid rfqId FK
+        uuid supplierId FK
+        decimal freightCharges
+        decimal originCharges
+        decimal destinationCharges
+        decimal totalPrice
+        int transitTimeDays
+        date validUntil
+        timestamptz submittedAt
+    }
+    activity_logs {
+        uuid id PK
+        uuid rfqId FK
+        uuid bidId FK
+        enum eventType
+        timestamptz occurredAt
+        text reason
+        timestamptz previousCloseAt
+        timestamptz newCloseAt
+    }
+```
+
+| Table | Design decisions |
+| --- | --- |
+| `rfqs` | Stores original and current close times separately. Trigger type is `BID_RECEIVED`, `ANY_RANK_CHANGE`, or `L1_CHANGE`; X/Y are positive integer minutes. Reference IDs are unique. |
+| `suppliers` | Each supplier belongs to an RFQ. Unique `(rfqId, normalizedName)` identifies repeat quotes by case-insensitive, whitespace-normalized carrier name. |
+| `bids` | Retains every accepted quote. All four monetary fields use `DECIMAL(18,2)`. Total equals freight + origin + destination charges. |
+| `activity_logs` | Stores `BID_SUBMITTED` and `TIME_EXTENDED` events with their reason and timestamp. Previous/new close fields are nullable for bid events and required for extensions. |
+
+- Database checks enforce `start < original close < forced close` and `original close <= current close <= forced close`. Extensions can equal, but never exceed, forced close.
+- Composite foreign keys keep suppliers, bids, and activity events within the same RFQ. Bid charges are nonnegative, the total is positive, and transit time is positive.
+- Indexes support RFQ listing, bid history by RFQ/time, supplier history, and chronological activity retrieval.
+- Supplier rankings use each supplier's latest accepted quote; earlier quotes remain in history. Rankings and statuses are derived rather than stored as mutable columns.
+
+See [schema notes](docs/SCHEMA.md) for key/index details, [the Prisma schema](prisma/schema.prisma) for the executable definition, and [the SQL migration](prisma/migrations/20261201000000_initial/migration.sql) for constraints.
 
 ## Run locally
 
