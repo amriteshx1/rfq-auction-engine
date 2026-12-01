@@ -1,3 +1,3 @@
-import { CreateRfq } from '@/components/auction-workspace';
+import { redirect } from 'next/navigation';
 
-export default function Page() { return <CreateRfq />; }
+export default function Page() { redirect('/'); }

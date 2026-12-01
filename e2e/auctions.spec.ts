@@ -54,25 +54,28 @@ test.afterEach(async ({ page }) => {
 
 test('RFQ creation, required fields, invalid timing, and duplicate references', async ({ page }) => {
   const reference = `UI-${randomUUID().slice(0, 8)}`;
-  await page.goto('/rfqs/new');
-  await page.getByRole('button', { name: 'Create RFQ', exact: true }).click();
+  await page.goto('/');
+  const createButton = page.getByRole('button', { name: 'Create RFQ', exact: true });
+  const dialog = page.getByRole('dialog', { name: 'Create RFQ' });
+  const submitRfq = dialog.getByRole('button', { name: 'Create RFQ', exact: true });
+  await expect(createButton).toHaveCount(1);
+  await createButton.click();
+  await submitRfq.click();
   expect(await page.getByLabel('RFQ name', { exact: true }).evaluate((input: HTMLInputElement) => input.validity.valueMissing)).toBe(true);
   await fillRfq(page, reference);
   await page.getByLabel('Forced bid close date & time', { exact: true }).fill(localInput(600_000));
-  await page.getByRole('button', { name: 'Create RFQ', exact: true }).click();
-  await page.getByRole('button', { name: 'Confirm creation' }).click();
+  await submitRfq.click();
   await expect(page.getByText('Forced close must be strictly after bid close')).toBeVisible();
   await page.getByLabel('Forced bid close date & time', { exact: true }).fill(localInput(1_200_000));
   await page.getByLabel('Extension trigger', { exact: true }).selectOption('L1_CHANGE');
-  await page.getByRole('button', { name: 'Create RFQ', exact: true }).click();
-  await page.getByRole('button', { name: 'Confirm creation' }).click();
+  await submitRfq.click();
   await expect(page).toHaveURL(/\/rfqs\/[\da-f-]{36}$/);
   await expect(page.getByRole('heading', { name: 'Chennai to Singapore · Air freight' })).toBeVisible();
   await expect(page.getByText('Lowest bidder (L1) change', { exact: true })).toBeVisible();
-  await page.getByRole('navigation').getByRole('link', { name: 'Create RFQ' }).click();
+  await page.getByRole('navigation').getByRole('link', { name: 'Auctions' }).click();
+  await createButton.click();
   await fillRfq(page, reference);
-  await page.getByRole('button', { name: 'Create RFQ', exact: true }).click();
-  await page.getByRole('button', { name: 'Confirm creation' }).click();
+  await submitRfq.click();
   await expect(page.getByText('Choose a unique reference ID')).toBeVisible();
 });
 
@@ -236,10 +239,14 @@ test('readability, responsive layouts, keyboard focus, and screenshots', async (
   await request.post(`/api/rfqs/${rfq.id}/bids`, { data: quote('Bluewater Logistics', '1820') });
   await request.post(`/api/rfqs/${rfq.id}/bids`, { data: quote('Harborline Freight', '1765.50') });
   await mkdir('.local/qa', { recursive: true });
-  for (const [route, name] of [['/', 'listing'], ['/rfqs/new', 'creation'], [`/rfqs/${rfq.id}`, 'details']]) {
+  for (const [route, name] of [['/', 'listing'], ['/', 'creation'], [`/rfqs/${rfq.id}`, 'details']]) {
     await page.goto(route);
     await expect(page.locator('h1')).toBeVisible();
     if (name === 'listing') await expect(page.locator(`a.rfq-link[href="/rfqs/${rfq.id}"]`)).toBeVisible();
+    if (name === 'creation') {
+      await page.getByRole('button', { name: 'Create RFQ', exact: true }).click();
+      await expect(page.getByRole('dialog', { name: 'Create RFQ' })).toBeVisible();
+    }
     if (name === 'details') await expect(page.getByRole('table', { name: 'Supplier rankings', exact: true }).locator('tbody tr')).toHaveCount(2);
     await page.evaluate(() => document.fonts.ready);
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth), `${name}: no page-level horizontal overflow`).toBe(true);
@@ -250,6 +257,7 @@ test('readability, responsive layouts, keyboard focus, and screenshots', async (
     await page.screenshot({ path: `.local/qa/${info.project.name}-${name}.png`, fullPage: true });
   }
   await page.goto('/rfqs/new');
+  await expect(page).toHaveURL('/');
   await page.keyboard.press('Tab');
   await expect(page.getByRole('link', { name: 'Skip to content' })).toBeFocused();
 });

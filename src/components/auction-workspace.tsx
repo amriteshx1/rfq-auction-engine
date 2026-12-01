@@ -70,8 +70,17 @@ function Field({ label, error, hint, children }: { label: string; error?: string
       : hint && <small id={`${id}-help`} className="hint">{hint}</small>}
   </div>;
 }
-function PageHeader({ eyebrow, title, description, action }: { eyebrow: string; title: string; description: string; action?: ReactNode }) {
-  return <header className="page-heading"><div><div className="eyebrow">{eyebrow}</div><h1>{title}</h1><p>{description}</p></div>{action}</header>;
+function PageHeader({ eyebrow, title, description, status, action }: {
+  eyebrow?: string; title: string; description?: string; status?: Status; action?: ReactNode;
+}) {
+  return <header className="page-heading">
+    <div>
+      {eyebrow && <div className="eyebrow">{eyebrow}</div>}
+      <div className="heading-title"><h1>{title}</h1>{status && <Badge status={status}/>}</div>
+      {description && <p>{description}</p>}
+    </div>
+    {action}
+  </header>;
 }
 
 function AuctionSkeleton({ detail = false }: { detail?: boolean }) {
@@ -90,7 +99,7 @@ function AuctionSkeleton({ detail = false }: { detail?: boolean }) {
 
 function NavigationLink({ href, children }: { href: string; children: ReactNode }) {
   const pathname = usePathname();
-  const active = href === '/' ? pathname === '/' || (pathname.startsWith('/rfqs/') && pathname !== '/rfqs/new') : pathname === href;
+  const active = pathname === '/' || pathname.startsWith('/rfqs/');
   return <Link href={href} className={active ? 'active' : ''} aria-current={active ? 'page' : undefined}>{children}</Link>;
 }
 
@@ -102,7 +111,6 @@ export function Shell({ children }: { children: ReactNode }) {
       <div className="workspace-label">Procurement</div>
       <nav aria-label="Main navigation">
         <NavigationLink href="/"><Gavel size={18} /> Auctions</NavigationLink>
-        <NavigationLink href="/rfqs/new"><Plus size={18} /> Create RFQ</NavigationLink>
       </nav>
       <div className="sidebar-note"><strong>British Auction</strong><p>Open quotes with automatic extensions and a fixed final deadline</p></div>
       <div className="sidebar-bottom"><span>RFQ auction system</span></div>
@@ -122,44 +130,89 @@ export function Listing() {
   const auctions = data?.auctions ?? [];
   const active = auctions.filter(r => currentStatus(r, now) === 'Active').length;
   const filtered = auctions.filter(r => filter === 'All auctions' || (filter === 'Active' ? currentStatus(r, now) === 'Active' : currentStatus(r, now) !== 'Active'));
-  return <><PageHeader eyebrow="RFQ workspace" title="British Auctions" description="Compare supplier quotes and follow auction deadlines" action={<Link className="button primary" href="/rfqs/new"><Plus size={17}/> Create RFQ</Link>}/>
+  return <><PageHeader title="British Auctions" action={<CreateRfq/>}/>
     {!data && !error ? <AuctionSkeleton/> : <><div className="stats"><div className="stat"><span>Total auctions</span><strong>{data ? String(auctions.length) : 'N/A'}</strong><small>British Auctions</small></div><div className="stat"><span>Active auctions</span><strong>{data ? String(active) : 'N/A'}</strong><small>Open or scheduled for bidding</small></div><div className="stat"><span>Supplier bids</span><strong>{data ? String(auctions.reduce((n, r) => n + r.bidCount, 0)) : 'N/A'}</strong><small>Quotes received</small></div></div>
     <section className="panel"><div className="panel-toolbar"><div className="tabs">{['All auctions', 'Active', 'Closed'].map(tab => <button key={tab} onClick={() => setFilter(tab)} aria-pressed={filter === tab} className={filter === tab ? 'selected' : ''}>{tab}{tab === 'All auctions' && <span>{auctions.length}</span>}</button>)}</div><span className="live-label"><i className="live-dot"/> Refreshes every 2 seconds</span></div>{error && <Alert>{error} <button className="retry" onClick={refresh}>Try again</button></Alert>}
       <div className="table-scroll" tabIndex={0} role="region" aria-label="Scrollable auction listing"><table aria-label="British Auctions"><thead><tr><th>RFQ / reference</th><th>Current lowest bid</th><th>Bid close time</th><th>Forced close time</th><th>Status</th><th><span className="sr-only">Open auction</span></th></tr></thead><tbody>{filtered.map(r => <tr key={r.id}><td><Link className="rfq-link" href={`/rfqs/${r.id}`}>{r.name}</Link><small className="reference">{r.referenceId}</small></td><td className="price">{money(r.lowestBid)}<small className="reference">{r.bidCount} bid{r.bidCount === 1 ? '' : 's'}</small></td><td>{dateTime(r.currentCloseAt)}<small className="reference">{now < new Date(r.bidStartAt).getTime() ? `Starts ${dateTime(r.bidStartAt)}` : 'Local time'}</small></td><td>{dateTime(r.forcedCloseAt)}<small className="reference">Hard deadline</small></td><td><Badge status={currentStatus(r, now)}/></td><td><Link className="icon-link" aria-label={`Open ${r.name}`} href={`/rfqs/${r.id}`}>View</Link></td></tr>)}</tbody></table></div>
-      {data && filtered.length === 0 && <div className="empty"><h3>{auctions.length ? 'No auctions in this view' : 'No auctions yet'}</h3><p>{auctions.length ? 'Choose another tab to see your auctions.' : 'Create an RFQ with a bidding window and a forced close time'}</p>{!auctions.length && <Link className="button primary" href="/rfqs/new"><Plus size={16}/> Create your first RFQ</Link>}</div>}
+      {data && filtered.length === 0 && <div className="empty"><h3>{auctions.length ? 'No auctions in this view' : 'No auctions yet'}</h3><p>{auctions.length ? 'Choose another tab to see your auctions.' : 'Create an RFQ to open bidding.'}</p></div>}
       <div className="table-footer"><span>{data ? filtered.length : 'N/A'} auction{filtered.length === 1 ? '' : 's'}</span><span><Clock3 size={13}/> All times in your local timezone</span></div>
     </section></>}<div className="explainer"><span className="explainer-icon"><Timer size={23}/></span><div><strong>How auction extensions work</strong><p>Qualifying bids near closing extend the auction automatically — always within the forced close time.</p></div><span className="explainer-tag">British Auction</span></div></>;
 }
 
-export function CreateRfq() {
+function CreateRfq() {
   const router = useRouter();
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const [fields, setFields] = useState<Record<string, string[]>>({});
-  const [values, setValues] = useState<Record<string, FormDataEntryValue> | null>(null);
   const dialog = useRef<HTMLDialogElement>(null);
-  function review(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault(); setError(''); setFields({});
-    setValues(Object.fromEntries(new FormData(event.currentTarget)));
-    dialog.current?.showModal();
-  }
-  async function submit() {
-    if (!values || busy) return;
-    setBusy(true); setError('');
+  const firstField = useRef<HTMLInputElement>(null);
+  const submitting = useRef(false);
+  async function submit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (submitting.current) return;
+    const values = Object.fromEntries(new FormData(event.currentTarget));
+    submitting.current = true;
+    setBusy(true); setError(''); setFields({});
     try {
       const result = await api<Rfq>('/rfqs', { ...values,
         bidStartAt: new Date(String(values.bidStartAt)).toISOString(), bidCloseAt: new Date(String(values.bidCloseAt)).toISOString(), forcedCloseAt: new Date(String(values.forcedCloseAt)).toISOString(),
         triggerWindowMinutes: Number(values.triggerWindowMinutes), extensionMinutes: Number(values.extensionMinutes),
       });
       router.push(`/rfqs/${result.id}`);
-    } catch (e) { dialog.current?.close(); setError(e instanceof Error ? e.message : 'Unable to create RFQ'); if (e instanceof ApiError) setFields(e.fields); }
-    finally { setBusy(false); }
+    } catch (e) {
+      setError(e instanceof Error ? e.message : 'Unable to create RFQ');
+      if (e instanceof ApiError) setFields(e.fields);
+      submitting.current = false;
+      setBusy(false);
+    }
   }
-  return <><Link className="back-link" href="/"> All auctions</Link><PageHeader eyebrow="New request" title="Create an RFQ" description="Set the request details, bidding times, and extension rules"/>
-    <form onSubmit={review} className="creation-layout"><div className="form-main"><section className="panel form-section"><h2>RFQ details</h2><p>Use a unique reference to identify this request</p><div className="form-grid"><Field label="RFQ name" error={fields.name}><input name="name" required maxLength={200} placeholder="e.g. Ocean freight · Mumbai to Dubai"/></Field><Field label="Reference ID" error={fields.referenceId}><input name="referenceId" required maxLength={80} placeholder="e.g. RFQ-2026-001"/></Field><Field label="Pickup / service date" error={fields.serviceDate}><input type="date" name="serviceDate" required/></Field></div></section>
-    <section className="panel form-section"><h2>Auction timeline</h2><p>Dates and times are entered in your local timezone.</p><div className="form-grid"><Field label="Bid start date & time" error={fields.bidStartAt}><input type="datetime-local" name="bidStartAt" required/></Field><Field label="Bid close date & time" error={fields.bidCloseAt}><input type="datetime-local" name="bidCloseAt" required/></Field><Field label="Forced bid close date & time" error={fields.forcedCloseAt} hint="Must be later than the bid close time."><input type="datetime-local" name="forcedCloseAt" required/></Field></div></section>
-    <section className="panel form-section"><div className="section-title"><h2>British Auction rules</h2><span className="enabled"><Check size={13}/> Enabled</span></div><p>Select the activity that extends the current close time</p><div className="form-grid"><Field label="Trigger window · X minutes" error={fields.triggerWindowMinutes}><input type="number" name="triggerWindowMinutes" min="1" max="525600" step="1" defaultValue="10" required/></Field><Field label="Extension duration · Y minutes" error={fields.extensionMinutes}><input type="number" name="extensionMinutes" min="1" max="525600" step="1" defaultValue="5" required/></Field></div><Field label="Extension trigger" error={fields.triggerType}><select name="triggerType">{Object.entries(triggerLabels).map(([key, label]) => <option value={key} key={key}>{label}</option>)}</select></Field></section>
-    {error && <Alert>{error}</Alert>}<div className="form-actions"><Link className="button secondary" href="/">Cancel</Link><button className="button primary" disabled={busy}>{busy ? 'Creating…' : 'Create RFQ'}</button></div></div><aside className="guidance"><h3>The forced close is final</h3><p>During the last X minutes, your selected trigger adds Y minutes to the current close time.</p><div className="rule-line"/><p>Extensions can repeat. Bidding always ends by the <strong>forced close time.</strong></p><small>Suppliers can keep improving their quotes while bidding is open.</small></aside></form><dialog ref={dialog} className="confirm-dialog" aria-labelledby="rfq-confirm-title" onCancel={event => { if (busy) event.preventDefault(); }}><h2 id="rfq-confirm-title">Review your RFQ</h2><p>Check the reference and auction deadlines before creating the RFQ.</p><dl><div><dt>RFQ name</dt><dd>{String(values?.name ?? 'N/A')}</dd></div><div><dt>Reference ID</dt><dd>{String(values?.referenceId ?? 'N/A')}</dd></div><div><dt>Bid close</dt><dd>{values?.bidCloseAt ? dateTime(String(values.bidCloseAt)) : 'N/A'}</dd></div><div><dt>Forced close</dt><dd>{values?.forcedCloseAt ? dateTime(String(values.forcedCloseAt)) : 'N/A'}</dd></div></dl><div className="dialog-actions"><button type="button" className="button secondary" disabled={busy} onClick={() => dialog.current?.close()}>Cancel</button><button type="button" className="button primary" disabled={busy} onClick={submit}>{busy ? 'Creating…' : 'Confirm creation'}</button></div></dialog></>;
+  return <>
+    <button type="button" className="button primary" aria-haspopup="dialog" onClick={() => {
+      dialog.current?.showModal();
+      firstField.current?.focus();
+    }}><Plus size={16}/> Create RFQ</button>
+    <dialog ref={dialog} className="confirm-dialog creation-dialog" aria-labelledby="rfq-create-title" onCancel={event => {
+      if (submitting.current) event.preventDefault();
+    }}>
+      <header className="modal-heading">
+        <h2 id="rfq-create-title">Create RFQ</h2>
+        <button className="close-dialog" type="button" aria-label="Close RFQ form" disabled={busy} onClick={() => dialog.current?.close()}><X size={18}/></button>
+      </header>
+      <form onSubmit={submit}>
+        <fieldset disabled={busy} aria-busy={busy}>
+          <section className="form-section">
+            <h3>RFQ details</h3>
+            <div className="form-grid">
+              <Field label="RFQ name" error={fields.name}><input ref={firstField} name="name" required maxLength={200}/></Field>
+              <Field label="Reference ID" error={fields.referenceId}><input name="referenceId" required maxLength={80}/></Field>
+              <Field label="Pickup / service date" error={fields.serviceDate}><input type="date" name="serviceDate" required/></Field>
+            </div>
+          </section>
+          <section className="form-section">
+            <h3>Auction timeline</h3>
+            <div className="form-grid">
+              <Field label="Bid start date &amp; time" error={fields.bidStartAt}><input type="datetime-local" name="bidStartAt" required/></Field>
+              <Field label="Bid close date &amp; time" error={fields.bidCloseAt}><input type="datetime-local" name="bidCloseAt" required/></Field>
+              <Field label="Forced bid close date &amp; time" error={fields.forcedCloseAt} hint="Must be later than the bid close time."><input type="datetime-local" name="forcedCloseAt" required/></Field>
+            </div>
+          </section>
+          <section className="form-section">
+            <h3>British Auction rules</h3>
+            <div className="form-grid">
+              <Field label="Trigger window · X minutes" error={fields.triggerWindowMinutes}><input type="number" name="triggerWindowMinutes" min="1" max="525600" step="1" defaultValue="10" required/></Field>
+              <Field label="Extension duration · Y minutes" error={fields.extensionMinutes}><input type="number" name="extensionMinutes" min="1" max="525600" step="1" defaultValue="5" required/></Field>
+            </div>
+            <Field label="Extension trigger" error={fields.triggerType}><select name="triggerType">{Object.entries(triggerLabels).map(([key, label]) => <option value={key} key={key}>{label}</option>)}</select></Field>
+          </section>
+        </fieldset>
+        {error && <Alert>{error}</Alert>}
+        <div className="dialog-actions">
+          <button type="button" className="button secondary" disabled={busy} onClick={() => dialog.current?.close()}>Cancel</button>
+          <button type="submit" className="button primary" disabled={busy}>{busy && <LoaderCircle className="button-spinner" aria-hidden="true"/>}{busy ? 'Creating…' : 'Create RFQ'}</button>
+        </div>
+      </form>
+    </dialog>
+  </>;
 }
 
 function QuoteTable({ bids, history = false }: { bids: Bid[]; history?: boolean }) {
@@ -176,10 +229,10 @@ export function AuctionDetails({ id }: { id: string }) {
   const open = status === 'Active' && !waiting;
   const remaining = Math.max(0, Math.ceil((new Date(waiting ? data.bidStartAt : data.currentCloseAt).getTime() - now) / 1000));
   const countdown = `${Math.floor(remaining / 3600).toString().padStart(2, '0')}:${Math.floor(remaining % 3600 / 60).toString().padStart(2, '0')}:${(remaining % 60).toString().padStart(2, '0')}`;
-  return <><Link className="back-link" href="/"> All auctions</Link><PageHeader eyebrow={data.referenceId} title={data.name} description={`Pickup / service date · ${dateOnly(data.serviceDate)}`} action={<div className="auction-actions"><Badge status={status}/><QuoteForm rfqId={data.id} open={open} disabledReason={waiting ? `Bidding opens ${dateTime(data.bidStartAt)}` : 'This auction is closed'} onSuccess={refresh}/></div>}/>{error && <Alert>{error} Displayed data may be out of date.</Alert>}
+  return <><Link className="back-link" href="/"> All auctions</Link><PageHeader eyebrow={data.referenceId} title={data.name} description={`Pickup / service date · ${dateOnly(data.serviceDate)}`} status={status}/>{error && <Alert>{error} Displayed data may be out of date.</Alert>}
     <div className="auction-summary"><div><span className="eyebrow">Current lowest bid</span><strong>{money(data.rankings[0]?.totalPrice)}</strong><small>{data.rankings[0]?.supplier.carrierName ?? 'Awaiting the first supplier quote'}</small></div><div><span className="eyebrow">{waiting ? 'Bidding starts in' : status === 'Active' ? 'Time to current close' : 'Bidding complete'}</span><strong className="countdown" aria-label="Auction countdown">{status === 'Active' ? countdown : 'Closed'}</strong><small>{data.bids.length} bid{data.bids.length === 1 ? '' : 's'} · {data.rankings.length} supplier{data.rankings.length === 1 ? '' : 's'}</small></div><div className="deadline-summary"><span>Current close <strong>{dateTime(data.currentCloseAt)}</strong></span><span>Forced close <strong>{dateTime(data.forcedCloseAt)}</strong></span><span>Bid start <strong>{dateTime(data.bidStartAt)}</strong></span><span>Original close <strong>{dateTime(data.originalCloseAt)}</strong></span></div></div>
     <div className="config-strip"><Gavel size={19}/><strong>British Auction</strong><span>Window <b>{data.triggerWindowMinutes} min</b></span><span>Extension <b>{data.extensionMinutes} min</b></span><span>Trigger <b>{triggerLabels[data.triggerType as Trigger]}</b></span></div>
-    <section className="panel"><div className="panel-toolbar"><div className="tabs"><button aria-pressed={!showHistory} className={!showHistory ? 'selected' : ''} onClick={() => setShowHistory(false)}>Supplier rankings <span>{data.rankings.length}</span></button><button aria-pressed={showHistory} className={showHistory ? 'selected' : ''} onClick={() => setShowHistory(true)}>Bid history <span>{data.bids.length}</span></button></div><span className="live-label"><i className="live-dot"/> Refreshes every 2 seconds</span></div><QuoteTable bids={showHistory ? [...data.bids].reverse() : data.rankings} history={showHistory}/>{!data.bids.length && <div className="empty compact"><h3>No supplier quotes yet</h3><p>Submit the first quote to establish the supplier ranking</p></div>}<div className="table-footer"><span>{showHistory ? 'All submissions · newest first' : 'Ranked by total charges · lowest first'}</span><span>All charges use the same currency</span></div></section>
+    <section className="panel"><div className="panel-toolbar"><div className="tabs"><button aria-pressed={!showHistory} className={!showHistory ? 'selected' : ''} onClick={() => setShowHistory(false)}>Supplier rankings <span>{data.rankings.length}</span></button><button aria-pressed={showHistory} className={showHistory ? 'selected' : ''} onClick={() => setShowHistory(true)}>Bid history <span>{data.bids.length}</span></button></div><QuoteForm rfqId={data.id} open={open} disabledReason={waiting ? `Bidding opens ${dateTime(data.bidStartAt)}` : 'This auction is closed'} onSuccess={refresh}/></div><QuoteTable bids={showHistory ? [...data.bids].reverse() : data.rankings} history={showHistory}/>{!data.bids.length && <div className="empty compact"><h3>No supplier quotes yet</h3><p>Submit the first quote to establish the supplier ranking</p></div>}<div className="table-footer"><span>{showHistory ? 'All submissions · newest first' : 'Ranked by total charges · lowest first'}</span><span>All charges use the same currency</span></div></section>
     <div className="detail-bottom"><section className="panel activity-panel"><h2>Auction activity</h2><p className="section-description">Every bid and extension, in order.</p><ol className="activity-list" tabIndex={0} aria-label="Auction activity log">{data.activityLogs.map(log => <li key={log.id} className={log.eventType === 'TIME_EXTENDED' ? 'extension-event' : ''}><span className="event-icon">{log.eventType === 'TIME_EXTENDED' ? <Timer size={15}/> : <ArrowDownRight size={15}/>}</span><div><strong>{log.eventType === 'TIME_EXTENDED' ? 'Auction extended' : 'Quote submitted'}</strong><p>{log.reason}</p>{log.newCloseAt && <p className="extension-times">{dateTime(log.previousCloseAt!)} <ArrowRight size={12}/> {dateTime(log.newCloseAt)}</p>}<time>{dateTime(log.occurredAt)}</time></div></li>)}</ol>{!data.activityLogs.length && <p className="muted">Activity will appear after the first bid.</p>}</section></div></>;
 }
 
