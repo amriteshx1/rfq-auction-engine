@@ -144,11 +144,11 @@ Create an RFQ whose start time is in the past to try bidding immediately. Set cl
 
 ## Deploy on Vercel
 
-Import the repository root (`./`) with the **Next.js** framework preset and Node.js **24.x**. Add `DATABASE_URL` as a server-side environment variable. The root `vercel.json` selects the production build command; no Services configuration or API proxy is required.
+Import the repository root (`./`) with the **Next.js** framework preset and Node.js **24.x**. Add `DATABASE_URL` as a server-side environment variable. Use the default Next.js build settings.
 
-Production builds apply checked-in migrations before building the Next.js app. The schema and migration IDs are unchanged, so existing RFQs and quotes remain compatible. See [deployment instructions](docs/DEPLOYMENT.md) for switching an existing project from Services to Next.js.
+Apply checked-in migrations separately before using the app. The schema and migration IDs are unchanged, so existing RFQs and quotes remain compatible. See [deployment instructions](docs/DEPLOYMENT.md) for setup and migration steps.
 
-Neon pooling stays enabled for application requests. Migration commands automatically use the matching direct Neon endpoint to support PostgreSQL advisory locks; `DIRECT_URL` or `DATABASE_URL_UNPOOLED` can override the migration connection. These values are server-side secrets.
+Neon pooling can be used for application requests. Set `DIRECT_URL` to Neon's direct connection string when running migrations. These values are server-side secrets.
 
 ## Verify
 
@@ -157,7 +157,7 @@ npm test
 npm run build
 ```
 
-The unit suite covers ranking, decimal totals, all three triggers, timing boundaries, repeated extensions, validation, forced-close caps, and pooled/direct migration connection selection. Set `TEST_DATABASE_URL` to a separate migrated PostgreSQL database to enable the six database/route-handler integration tests. They remove only records created by the suite.
+The unit suite covers ranking, decimal totals, all three triggers, timing boundaries, repeated extensions, validation, and forced-close caps. Set `TEST_DATABASE_URL` to a separate migrated PostgreSQL database to enable the six database/route-handler integration tests. They remove only records created by the suite.
 
 With the application running against a separate test database:
 

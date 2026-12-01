@@ -10,7 +10,7 @@ This repository contains one Next.js application. Pages and API route handlers d
 | Root directory | `./` |
 | Framework preset | **Next.js** |
 | Node.js version | **24.x** |
-| Build command | Use committed `vercel.json`: `npm run vercel-build` |
+| Build command | Next.js default (`npm run build`) |
 | Output directory | Next.js default; remove previous `dist` overrides |
 | Install command | Default, or `npm ci` |
 
@@ -20,11 +20,11 @@ If the project was previously imported with the Services preset, update its fram
 
 Set `DATABASE_URL` to the hosted PostgreSQL connection string in Vercel's Production environment variables. It is a server-side secret and must not have a `NEXT_PUBLIC_` prefix. Use the provider's TLS-enabled connection string.
 
-App queries continue to use `DATABASE_URL` with pooling. Prisma CLI migrations use a direct connection, selected in this order: `DIRECT_URL`, `DATABASE_URL_UNPOOLED`, then `DATABASE_URL`. For Neon, a hostname beginning with `ep-` and ending in `-pooler` in its first label is converted to the same endpoint without `-pooler`, preserving credentials, database, and TLS query parameters. Other providers are not rewritten. You can explicitly set `DIRECT_URL` to the unpooled connection string from Neon's Connect dialog; the Neon integration's `DATABASE_URL_UNPOOLED` is also supported.
+App queries use `DATABASE_URL`. Prisma migrations use `DIRECT_URL` when set, then `DATABASE_URL_UNPOOLED`, then `DATABASE_URL`. For Neon, copy the direct connection string from the Connect dialog with connection pooling turned off and set it as `DIRECT_URL` when running migrations.
 
-`npm run vercel-build` applies `prisma migrate deploy` when `VERCEL_ENV=production`, generates Prisma Client, and runs `next build`. Failures stop the deployment. The existing migration is preserved without changes, so a database already migrated by the earlier application needs no reset or data conversion.
+Deployments build the app without running migrations. Before using the deployed app, run `npm run db:migrate` separately with `DIRECT_URL` set to the direct connection. The existing migration is preserved without changes; do not reset a deployed database.
 
-Migration locking stays enabled. A Prisma `P1002` advisory-lock timeout is retried up to three attempts with short backoffs, allowing another deployment to finish its migration. Other failures stop immediately. If the lock remains busy, cancel obsolete deployments and retry after the active migration finishes; investigate the database's lock/session state if it persists.
+Prisma uses an advisory lock during migration. If it times out, check for another active migration or a stuck database session; do not disable the lock or reset the database.
 
 For Preview deployments, use a separate database where possible and migrate it explicitly with `npm run db:migrate`. Previews do not automatically migrate a potentially shared production database. Environment variable changes take effect on a new deployment.
 
