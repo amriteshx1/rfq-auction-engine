@@ -1,8 +1,9 @@
 import 'dotenv/config';
 import { defineConfig } from 'prisma/config';
+import { migrationDatabaseUrl } from './src/server/migration-url';
 
 export default defineConfig({
   schema: 'prisma/schema.prisma',
   migrations: { path: 'prisma/migrations' },
-  datasource: { url: process.env.DATABASE_URL ?? 'postgresql://rfq:rfq@localhost:5432/rfq?schema=public' },
+  datasource: { url: migrationDatabaseUrl() },
 });

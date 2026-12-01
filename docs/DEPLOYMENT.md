@@ -20,7 +20,11 @@ If the project was previously imported with the Services preset, update its fram
 
 Set `DATABASE_URL` to the hosted PostgreSQL connection string in Vercel's Production environment variables. It is a server-side secret and must not have a `NEXT_PUBLIC_` prefix. Use the provider's TLS-enabled connection string.
 
+App queries continue to use `DATABASE_URL` with pooling. Prisma CLI migrations use a direct connection, selected in this order: `DIRECT_URL`, `DATABASE_URL_UNPOOLED`, then `DATABASE_URL`. For Neon, a hostname beginning with `ep-` and ending in `-pooler` in its first label is converted to the same endpoint without `-pooler`, preserving credentials, database, and TLS query parameters. Other providers are not rewritten. You can explicitly set `DIRECT_URL` to the unpooled connection string from Neon's Connect dialog; the Neon integration's `DATABASE_URL_UNPOOLED` is also supported.
+
 `npm run vercel-build` applies `prisma migrate deploy` when `VERCEL_ENV=production`, generates Prisma Client, and runs `next build`. Failures stop the deployment. The existing migration is preserved without changes, so a database already migrated by the earlier application needs no reset or data conversion.
+
+Migration locking stays enabled. A Prisma `P1002` advisory-lock timeout is retried up to three attempts with short backoffs, allowing another deployment to finish its migration. Other failures stop immediately. If the lock remains busy, cancel obsolete deployments and retry after the active migration finishes; investigate the database's lock/session state if it persists.
 
 For Preview deployments, use a separate database where possible and migrate it explicitly with `npm run db:migrate`. Previews do not automatically migrate a potentially shared production database. Environment variable changes take effect on a new deployment.
 
@@ -40,6 +44,7 @@ No public API hostname or CORS configuration is needed because the browser calls
 
 - Check the first error in the deployment log.
 - Database errors: confirm the environment scope, endpoint, TLS settings, and migration result. Do not reset a deployed schema.
+- `P1002` while acquiring `pg_advisory_lock`: confirm migration logs show the direct endpoint (without `-pooler`), and check whether another deployment is migrating the same database. Runtime pooling is configured separately from the Prisma CLI.
 - Dependency/native package errors: use the checked-in lockfile and a clean install. When regenerating a lockfile, use a clean dependency tree and retain Linux and Windows optional packages.
 - A deployment built as Services or with a `dist` output override must be switched to Next.js at root `./`.
 

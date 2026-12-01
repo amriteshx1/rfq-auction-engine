@@ -18,7 +18,9 @@ Guidance and attribution: [Unslop](https://github.com/heydamir/unslop) by Damir 
 
 ## Browser verification
 
-Result: **18 browser tests passed** (nine scenarios on each viewport), **33 backend tests passed**, both production builds passed, and axe reported no WCAG A/AA violations across the three tested screens at either viewport.
+Result: **18 browser tests passed** (nine scenarios on each viewport), **43 backend/configuration tests passed**, production builds passed, and axe reported no WCAG A/AA violations across the three tested screens at either viewport.
+
+Migration configuration regression tests verify the direct Neon endpoint, explicit/integration URL overrides, preserved credentials/TLS/schema parameters, unchanged runtime pooling, local database support, and errors without credential disclosure. Production migration commands keep advisory locking enabled and retry only advisory-lock `P1002` timeouts.
 
 The single Next.js application also passed a clean Node 24 Linux install and production build. Its relocated migration hook reported no pending migrations against the existing local test schema. The built app returned 200 for `/`, `/rfqs/new`, `/api/health`, and `/api/rfqs`, and JSON 404 for an unknown API route. Existing schema and migration contents were checked against the previous revision and are unchanged.
 

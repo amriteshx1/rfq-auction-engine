@@ -148,6 +148,8 @@ Import the repository root (`./`) with the **Next.js** framework preset and Node
 
 Production builds apply checked-in migrations before building the Next.js app. The schema and migration IDs are unchanged, so existing RFQs and quotes remain compatible. See [deployment instructions](docs/DEPLOYMENT.md) for switching an existing project from Services to Next.js.
 
+Neon pooling stays enabled for application requests. Migration commands automatically use the matching direct Neon endpoint to support PostgreSQL advisory locks; `DIRECT_URL` or `DATABASE_URL_UNPOOLED` can override the migration connection. These values are server-side secrets.
+
 ## Verify
 
 ```sh
@@ -155,7 +157,7 @@ npm test
 npm run build
 ```
 
-The unit suite covers ranking, decimal totals, all three triggers, timing boundaries, repeated extensions, validation, and forced-close caps. Set `TEST_DATABASE_URL` to a separate migrated PostgreSQL database to enable the six database/route-handler integration tests. They remove only records created by the suite.
+The unit suite covers ranking, decimal totals, all three triggers, timing boundaries, repeated extensions, validation, forced-close caps, and pooled/direct migration connection selection. Set `TEST_DATABASE_URL` to a separate migrated PostgreSQL database to enable the six database/route-handler integration tests. They remove only records created by the suite.
 
 With the application running against a separate test database:
 
