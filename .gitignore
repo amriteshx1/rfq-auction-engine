@@ -8,3 +8,5 @@ coverage/
 *.log
 .local/
 *.tsbuildinfo
+.next/
+out/

@@ -4,14 +4,16 @@
 
 ```mermaid
 flowchart LR
-    Supplier[Buyer / Supplier browser] --> UI[React + TypeScript]
-    UI -->|JSON HTTP / two-second polling| API[Express + TypeScript]
+    Supplier[Buyer / Supplier browser] --> UI[Next.js App Router pages]
+    UI -->|JSON HTTP / two-second polling| API[Next.js API route handlers]
     API --> Rules[Auction rules and ranking]
     API -->|Prisma transactions| DB[(PostgreSQL)]
     Rules --> API
 ```
 
-The browser provides auction listing, RFQ creation, and auction details with quote submission. The API validates requests and owns all monetary calculations, timing decisions, ranks, and extensions. PostgreSQL persists RFQs, suppliers, immutable bid history, and activity logs. No authentication or ordinary RFQ workflow is included in this assignment.
+One Next.js application serves auction listing, RFQ creation, auction details, and the API under `/api`. App Router pages render the existing React screens; native route handlers call the shared auction services. The API owns validation, decimal calculations, server time, rankings, and extensions. PostgreSQL persists RFQs, suppliers, immutable bid history, and activity logs. No authentication or ordinary RFQ workflow is included in this assignment.
+
+UI routes live in `src/app`; interactive components in `src/components`; transaction and validation code in `src/server`; schema and migrations in `prisma`. Prisma is created lazily and reused across requests. The database schema, migration ID, and public API contracts are preserved during the move from Express/Vite to Next.js. API reads explicitly disable caching so polling sees current bids and deadlines.
 
 ## Bid processing
 

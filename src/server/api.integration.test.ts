@@ -1,17 +1,18 @@
 import { randomUUID } from 'node:crypto';
-import type { Server } from 'node:http';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { createDatabase } from './database.js';
-import { createApp } from './app.js';
+import { createDatabase } from './database';
+import { createApi } from './api';
 
 // Explicit opt-in: point TEST_DATABASE_URL at a migrated test database.
-describe.skipIf(!process.env.TEST_DATABASE_URL)('PostgreSQL HTTP integration', () => {
+describe.skipIf(!process.env.TEST_DATABASE_URL)('PostgreSQL route-handler integration', () => {
   const prisma = createDatabase(process.env.TEST_DATABASE_URL ?? 'postgresql://unused:unused@localhost/unused');
   const created: string[] = [];
-  let server: Server;
-  let base: string;
+  const api = createApi(() => prisma);
   const request = async (path: string, body?: unknown) => {
-    const response = await fetch(base + path, { method: body === undefined ? 'GET' : 'POST', headers: { 'Content-Type': 'application/json' }, ...(body !== undefined ? { body: JSON.stringify(body) } : {}) });
+    const req = new Request('http://localhost/api' + path, { method: body === undefined ? 'GET' : 'POST', headers: { 'Content-Type': 'application/json' }, ...(body !== undefined ? { body: JSON.stringify(body) } : {}) });
+    const match = path.match(/^\/rfqs\/([^/]+)(\/bids)?$/);
+    const response = path === '/rfqs' ? (body === undefined ? await api.list() : await api.create(req))
+      : match?.[2] ? await api.bid(match[1], req) : match ? await api.detail(match[1]) : await api.notFound();
     return { status: response.status, data: await response.json() };
   };
   const create = async (changes: Record<string, unknown> = {}) => {
@@ -23,20 +24,13 @@ describe.skipIf(!process.env.TEST_DATABASE_URL)('PostgreSQL HTTP integration', (
   };
   const quote = (carrierName = 'Carrier A', freightCharges = '100') => ({ carrierName, freightCharges, originCharges: '10', destinationCharges: '20', transitTimeDays: 7, validUntil: '2026-12-10' });
 
-  beforeAll(async () => {
-    await prisma.$connect();
-    server = await new Promise<Server>(resolve => { const instance = createApp(prisma).listen(0, '127.0.0.1', () => resolve(instance)); });
-    const address = server.address();
-    if (!address || typeof address === 'string') throw new Error('Missing server address');
-    base = `http://127.0.0.1:${address.port}/api`;
-  });
+  beforeAll(async () => { await prisma.$connect(); });
   afterAll(async () => {
     // Remove only the records created by this test suite.
     await prisma.activityLog.deleteMany({ where: { rfqId: { in: created } } });
     await prisma.bid.deleteMany({ where: { rfqId: { in: created } } });
     await prisma.supplier.deleteMany({ where: { rfqId: { in: created } } });
     await prisma.rfq.deleteMany({ where: { id: { in: created } } });
-    if (server) await new Promise<void>(resolve => server.close(() => resolve()));
     await prisma.$disconnect();
   });
   it('creates, lists, accepts quotes, retains history, and rejects invalid repeats atomically', async () => {

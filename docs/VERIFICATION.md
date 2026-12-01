@@ -20,7 +20,9 @@ Guidance and attribution: [Unslop](https://github.com/heydamir/unslop) by Damir 
 
 Result: **18 browser tests passed** (nine scenarios on each viewport), **33 backend tests passed**, both production builds passed, and axe reported no WCAG A/AA violations across the three tested screens at either viewport.
 
-The executable suite is `e2e/auctions.spec.ts`, using isolated headless Chromium with temporary profiles. It does not control the user's Chrome window. Each scenario runs at a 1440px desktop viewport and a 390px mobile viewport with Asia/Kolkata time.
+The single Next.js application also passed a clean Node 24 Linux install and production build. Its relocated migration hook reported no pending migrations against the existing local test schema. The built app returned 200 for `/`, `/rfqs/new`, `/api/health`, and `/api/rfqs`, and JSON 404 for an unknown API route. Existing schema and migration contents were checked against the previous revision and are unchanged.
+
+The executable suite is `e2e/auctions.spec.ts`, using isolated headless Chromium with temporary profiles against the single Next.js app. It does not control the user's Chrome window. Each scenario runs at a 1440px desktop viewport and a 390px mobile viewport with Asia/Kolkata time. Database integration tests in `src/server` exercise the same Web Request/Response handlers used by the Next.js API routes; browser tests cover their HTTP routing.
 
 | Scenario | Checked behavior |
 | --- | --- |
@@ -36,7 +38,7 @@ The executable suite is `e2e/auctions.spec.ts`, using isolated headless Chromium
 
 Screenshots are saved to `.local/qa`; failure screenshots and traces go to `.local/test-results`, and the HTML report goes to `.local/playwright-report`.
 
-The checks caught and resolved: help text becoming part of input names, insufficient sidebar-text contrast, and non-focusable scrollable tables. No backend business rule changes were needed for the design refinement.
+The checks caught and resolved: help text becoming part of input names, insufficient sidebar-text contrast, and non-focusable scrollable tables. The move to Next.js preserves auction business rules, row locks, timestamp checks after lock acquisition, and all public API response shapes.
 
 ## Limits
 

@@ -1,14 +1,10 @@
-import express, { type NextFunction, type Request, type Response } from 'express';
-import { Prisma, PrismaClient } from '@prisma/client';
-import { ZodError, z } from 'zod';
-import { createRfqSchema, bidSchema } from './validation.js';
-import { extensionFor, rankedBids, statusOf, totalCharges } from './auction.js';
+import { Prisma, type PrismaClient } from '@prisma/client';
+import { z } from 'zod';
+import { createRfqSchema, bidSchema } from './validation';
+import { extensionFor, rankedBids, statusOf, totalCharges } from './auction';
+import { HttpError } from './http';
 
-class HttpError extends Error {
-  constructor(public status: number, message: string) { super(message); }
-}
 const uuid = z.string().uuid();
-const wrap = (fn: (req: Request, res: Response) => Promise<unknown>) => (req: Request, res: Response, next: NextFunction) => { Promise.resolve(fn(req, res)).catch(next); };
 const clock = async (db: Prisma.TransactionClient) => {
   // Epoch milliseconds avoid driver-specific timezone interpretation of raw
   // TIMESTAMPTZ results when PostgreSQL runs in a non-UTC session timezone.
@@ -16,22 +12,12 @@ const clock = async (db: Prisma.TransactionClient) => {
   return new Date(Number(row.milliseconds));
 };
 
-export function createApp(prisma: PrismaClient) {
-  const app = express();
-  app.disable('x-powered-by');
-  app.use(express.json({ limit: '32kb' }));
-  app.get('/api/health', wrap(async (_req, res) => {
-    await prisma.$queryRaw`SELECT 1`;
-    res.json({ status: 'ok' });
-  }));
-
-  app.post('/api/rfqs', wrap(async (req, res) => {
-    const { bidCloseAt, ...input } = createRfqSchema.parse(req.body);
+export async function createRfq(prisma: PrismaClient, body: unknown) {
+    const { bidCloseAt, ...input } = createRfqSchema.parse(body);
     const rfq = await prisma.rfq.create({ data: { ...input, originalCloseAt: bidCloseAt, currentCloseAt: bidCloseAt } });
-    res.status(201).json(rfq);
-  }));
-
-  app.get('/api/rfqs', wrap(async (_req, res) => {
+  return rfq;
+}
+export async function listRfqs(prisma: PrismaClient) {
     const data = await prisma.$transaction(async tx => {
       const rfqs = await tx.rfq.findMany({ orderBy: { createdAt: 'desc' }, include: { bids: { select: { totalPrice: true } } } });
       const now = await clock(tx);
@@ -40,11 +26,10 @@ export function createApp(prisma: PrismaClient) {
         lowestBid: bids.length ? Prisma.Decimal.min(...bids.map(b => b.totalPrice)).toFixed(2) : null,
       })) };
     }, { isolationLevel: 'RepeatableRead' });
-    res.json(data);
-  }));
-
-  app.get('/api/rfqs/:id', wrap(async (req, res) => {
-    const id = uuid.parse(req.params.id);
+  return data;
+}
+export async function getRfq(prisma: PrismaClient, rfqId: string) {
+    const id = uuid.parse(rfqId);
     const data = await prisma.$transaction(async tx => {
       const rfq = await tx.rfq.findUnique({ where: { id }, include: {
         bids: { include: { supplier: true }, orderBy: [{ submittedAt: 'asc' }, { id: 'asc' }] },
@@ -55,12 +40,11 @@ export function createApp(prisma: PrismaClient) {
       const { bids, activityLogs, ...fields } = rfq;
       return { ...fields, serverTime: now, status: statusOf(rfq, now), rankings: rankedBids(bids), bids, activityLogs };
     }, { isolationLevel: 'RepeatableRead' });
-    res.json(data);
-  }));
-
-  app.post('/api/rfqs/:id/bids', wrap(async (req, res) => {
-    const id = uuid.parse(req.params.id);
-    const input = bidSchema.parse(req.body);
+  return data;
+}
+export async function submitBid(prisma: PrismaClient, rfqId: string, body: unknown) {
+    const id = uuid.parse(rfqId);
+    const input = bidSchema.parse(body);
     const result = await prisma.$transaction(async tx => {
       // Serialize every bid for this RFQ before reading deadlines or rankings.
       await tx.$queryRaw`SELECT id FROM rfqs WHERE id = ${id}::uuid FOR UPDATE`;
@@ -94,17 +78,5 @@ export function createApp(prisma: PrismaClient) {
       }
       return { bid, extended: !!extension, currentCloseAt: extension?.newCloseAt ?? rfq.currentCloseAt, serverTime: now };
     }, { maxWait: 10000, timeout: 15000 });
-    res.status(201).json(result);
-  }));
-
-  app.use('/api', (_req, res) => { res.status(404).json({ message: 'Endpoint not found' }); });
-  app.use((error: unknown, _req: Request, res: Response, _next: NextFunction) => {
-    if (error instanceof ZodError) { res.status(400).json({ message: 'Check the highlighted fields', fields: error.flatten().fieldErrors }); return; }
-    if (error instanceof HttpError) { res.status(error.status).json({ message: error.message }); return; }
-    if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === 'P2002') { res.status(409).json({ message: 'This RFQ reference ID already exists', fields: { referenceId: ['Choose a unique reference ID'] } }); return; }
-    if (error instanceof SyntaxError && 'body' in error) { res.status(400).json({ message: 'Invalid JSON request' }); return; }
-    console.error(error);
-    res.status(500).json({ message: 'Unable to complete the request. Please try again.' });
-  });
-  return app;
+  return result;
 }

@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { Prisma, type Bid, type Rfq, type TriggerType } from '@prisma/client';
-import { extensionFor, rankedBids, statusOf, totalCharges } from './auction.js';
-import { bidSchema, createRfqSchema } from './validation.js';
+import { extensionFor, rankedBids, statusOf, totalCharges } from './auction';
+import { bidSchema, createRfqSchema } from './validation';
 
 const at = (minutes: number) => new Date(Date.UTC(2026, 11, 1, 12, minutes));
 const rfq = (triggerType: TriggerType = 'BID_RECEIVED'): Rfq => ({

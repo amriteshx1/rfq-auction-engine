@@ -1,25 +1,5 @@
 {
   "$schema": "https://openapi.vercel.sh/vercel.json",
-  "services": {
-    "frontend": {
-      "root": "frontend",
-      "framework": "vite",
-      "buildCommand": "npm run build",
-      "outputDirectory": "dist",
-      "rewrites": [
-        { "source": "/rfqs/:path*", "destination": "/index.html" }
-      ]
-    },
-    "backend": {
-      "root": "backend",
-      "framework": "express",
-      "entrypoint": "src/index.ts",
-      "buildCommand": "npm run vercel-build"
-    }
-  },
-  "rewrites": [
-    { "source": "/api", "destination": { "service": "backend" } },
-    { "source": "/api/:path*", "destination": { "service": "backend" } },
-    { "source": "/:path*", "destination": { "service": "frontend" } }
-  ]
+  "framework": "nextjs",
+  "buildCommand": "npm run vercel-build"
 }

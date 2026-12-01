@@ -1,35 +1,38 @@
 # British Auction RFQ system
 
-A simplified RFQ system with open supplier quotes, L1/L2/L3 ranking, configurable time extensions, forced closure, and an activity trail.
+A single Next.js application for RFQ creation, open supplier quotes, L1/L2/L3 ranking, automatic auction extensions, forced closure, and an activity trail.
 
-## Deliverables
+## Architecture and deliverables
 
-- [HLD and architecture diagram](docs/HLD.md)
-- [Database schema](docs/SCHEMA.md), Prisma schema, and SQL migration
-- [Vercel deployment instructions](docs/DEPLOYMENT.md)
-- Express / TypeScript backend in `backend`
-- React / TypeScript frontend in `frontend`
+- Next.js App Router pages in `src/app` and interactive screens in `src/components`
+- Next.js API route handlers in `src/app/api`, with auction transactions in `src/server`
+- PostgreSQL schema and unchanged migration history in `prisma`
+- [HLD and architecture diagram](docs/HLD.md), [schema design](docs/SCHEMA.md), [deployment guide](docs/DEPLOYMENT.md), and [verification notes](docs/VERIFICATION.md)
+
+The UI and API share one application, one domain, one package.json, and one deployment. The API paths remain `/api/health`, `/api/rfqs`, `/api/rfqs/:id`, and `/api/rfqs/:id/bids`.
 
 ## Run locally
 
 Requirements: Node.js 24 LTS and PostgreSQL 17 (or Docker Desktop running).
 
+Copy `.env.example` to `.env` and set `DATABASE_URL`. For the local Docker database:
+
 ```sh
-npm install
 docker compose up -d
-```
-
-Copy `backend/.env.example` to `backend/.env`. For an existing PostgreSQL instance, set DATABASE_URL to a database you created instead of starting Docker.
-
-```sh
-npm run db:generate
+npm ci
 npm run db:migrate
 npm run dev
 ```
 
-Open http://127.0.0.1:5173. The frontend proxies `/api` to the backend on port 3001. Times are entered and shown in your browser's local timezone. Create an RFQ with a start time in the past to try bidding immediately. Set close within X minutes to exercise extensions.
+Open [localhost:3000](http://127.0.0.1:3000). Next.js serves both pages and API routes. Prisma Client is generated during installation and builds. Dates and times are entered and shown in the browser's local timezone; stored timestamps use UTC.
 
-All RFQs use British Auctions. No login is required; the normalized carrier name identifies a supplier within each RFQ. Quotes use one shared currency. Repeated quotes must lower that supplier's own previous total. This name-based identification is intended for the assignment, not authenticated supplier access.
+Create an RFQ whose start time is in the past to try bidding immediately. Set close within the trigger window to exercise extensions. All RFQs are British Auctions; no login is required. The normalized carrier name identifies a supplier within an RFQ, and repeat quotes must lower that supplier's previous total. Quotes share one currency.
+
+## Deploy on Vercel
+
+Import the repository root (`./`) with the **Next.js** framework preset and Node.js **24.x**. Add `DATABASE_URL` as a server-side environment variable. The root `vercel.json` selects the production build command; no Services configuration or API proxy is required.
+
+Production builds apply checked-in migrations before building the Next.js app. The schema and migration IDs are unchanged, so existing RFQs and quotes remain compatible. See [deployment instructions](docs/DEPLOYMENT.md) for switching an existing project from Services to Next.js.
 
 ## Verify
 
@@ -38,40 +41,21 @@ npm test
 npm run build
 ```
 
-Unit tests cover timing boundaries, all three triggers, ranking, decimal arithmetic, validation, repeated extensions, and forced-close capping. PostgreSQL HTTP integration tests additionally cover persistence, rollback, concurrent bids, deadline checks after waiting for locks, and errors.
+The unit suite covers ranking, decimal totals, all three triggers, timing boundaries, repeated extensions, validation, and forced-close caps. Set `TEST_DATABASE_URL` to a separate migrated PostgreSQL database to enable the six database/route-handler integration tests. They remove only records created by the suite.
 
-To run integration tests, create a separate PostgreSQL database, apply the migration using its DATABASE_URL, then set TEST_DATABASE_URL to that same URL before running `npm test`. The suite removes only its own records. Without TEST_DATABASE_URL, integration tests are explicitly skipped.
-
-PowerShell example (substitute your test database credentials):
-
-```powershell
-$env:DATABASE_URL = 'postgresql://rfq:rfq@localhost:5432/rfq_test?schema=public'
-npm run db:migrate
-$env:TEST_DATABASE_URL = $env:DATABASE_URL
-npm test
-```
-
-The production builds are emitted to `backend/dist` and `frontend/dist`. `npm run start -w backend` starts the built API locally. For Vercel, use the committed Services configuration and follow [the deployment guide](docs/DEPLOYMENT.md). Production builds apply database migrations and regenerate the Prisma client automatically.
-
-## Verification notes
-
-All 33 unit and PostgreSQL HTTP integration tests pass, including concurrent bidding, all extension triggers, and deadline checks after lock contention. Both production builds pass. The frontend is verified in isolated headless Chromium on desktop and an emulated mobile viewport; the tests do not use an existing desktop browser profile.
-
-### Browser verification
-
-Start the app against a separate, migrated database using `DATABASE_URL` and `npm run dev`, then run:
+With the application running against a separate test database:
 
 ```sh
 npx playwright install chromium
 npm run test:e2e
 ```
 
-The browser suite creates RFQs and quotes in the running app's database. It covers RFQ creation, required fields, date validation, duplicate references, quote totals, lower repeat bids, rankings, ties, all three triggers, trigger-window boundaries, repeated/capped extensions, bid history, cross-tab polling, opening and closing transitions, disabled bidding, listing filters, route refresh, missing records, and network recovery. `E2E_BASE_URL` defaults to `http://127.0.0.1:5173`.
+Browser tests use isolated headless Chromium on desktop and an emulated mobile viewport. They exercise the real Next.js pages and API routes, polling, validation, all triggers, ranking, history, normal/forced closure, error recovery, responsive layout, keyboard access, and axe accessibility audits. Screenshots and reports are saved under `.local`.
 
-The desktop and mobile checks also audit WCAG A/AA accessibility with axe, check keyboard focus and horizontal overflow, and save screenshots of all three screens under `.local/qa`. The HTML report is saved under `.local/playwright-report`. Mobile results are Chromium device emulation, not a physical-device or Safari test.
+`npm run start` serves the production build; `npm run typecheck` checks TypeScript independently.
 
-### Design direction
+## Design and dependency notes
 
-The frontend uses neutral surfaces, readable IBM Plex typography, aligned decimal quotes, clear rank ordering, and a marked forced deadline. This refinement follows [Unslop by Damir Sokolovsky](https://github.com/heydamir/unslop), licensed under CC BY 4.0. Form labels and descriptions are separately associated with controls, and scrollable tables support keyboard focus.
+The frontend follows [Unslop by Damir Sokolovsky](https://github.com/heydamir/unslop), CC BY 4.0: neutral surfaces, readable IBM Plex typography, aligned quote amounts, and a marked forced deadline.
 
-The dependency audit currently reports the Effect ReDoS advisory through Prisma's configuration dependency (three package entries: `effect`, `@prisma/config`, and `prisma`). It remains present after upgrading Prisma to 7.10.1; npm's suggested automatic fix is a breaking downgrade. This remains an unresolved dependency limitation; it is not a passing audit result.
+The Prisma dependency tree still has the Effect ReDoS advisory recorded in the verification notes. This remains a dependency limitation; passing application tests is not a passing dependency audit.

@@ -1,6 +1,6 @@
 # Database schema
 
-The executable definition is `backend/prisma/schema.prisma`; the initial SQL migration includes database checks as well as Prisma-managed keys and indexes.
+The executable definition is `prisma/schema.prisma`; the initial SQL migration includes database checks as well as Prisma-managed keys and indexes. Both schema and migration contents are preserved from the earlier implementation; the Next.js migration changes their location, not stored data.
 
 ```mermaid
 erDiagram

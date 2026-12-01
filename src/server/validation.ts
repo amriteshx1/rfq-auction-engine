@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { totalCharges } from './auction.js';
+import { totalCharges } from './auction';
 
 const timestamp = z.string().datetime({ offset: true }).transform(value => new Date(value));
 const dateOnly = z.string().regex(/^\d{4}-\d{2}-\d{2}$/, 'Use YYYY-MM-DD').refine(value => {

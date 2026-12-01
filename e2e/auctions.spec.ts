@@ -83,7 +83,7 @@ test('quotes, decimal totals, repeat-bid validation, rankings, history, extensio
   current = await detail(request, rfq.id);
   expect(current.currentCloseAt).toBe(rfq.forcedCloseAt);
   expect((await submit(page, 'BLUEWATER LOGISTICS', '90')).status()).toBe(409);
-  await expect(page.getByRole('alert')).toContainText('lower than your previous quote');
+  await expect(page.getByRole('main').getByRole('alert')).toContainText('lower than your previous quote');
   expect((await submit(page, 'Harborline Freight', '80.10')).status()).toBe(201);
   const table = page.getByRole('table', { name: 'Supplier rankings', exact: true });
   await expect(table.locator('tbody tr').first()).toContainText('Harborline Freight');
@@ -166,14 +166,15 @@ test('listing filters, route refresh, missing records, and network recovery', as
   await expect(page.getByRole('link', { name: active.name, exact: true })).toHaveCount(0);
   await page.getByRole('button', { name: 'Active', exact: true }).click();
   await page.getByRole('link', { name: active.name, exact: true }).click();
+  await expect(page).toHaveURL(new RegExp(`/rfqs/${active.id}$`));
   await page.reload();
   await expect(page.getByRole('heading', { name: active.name })).toBeVisible();
   await page.route(`**/api/rfqs/${active.id}`, route => route.fulfill({ status: 503, json: { message: 'Test connection interrupted' } }));
-  await expect(page.getByRole('alert')).toContainText('Displayed data may be out of date');
+  await expect(page.getByRole('main').getByRole('alert')).toContainText('Displayed data may be out of date');
   await page.unroute(`**/api/rfqs/${active.id}`);
-  await expect(page.getByRole('alert')).toHaveCount(0);
+  await expect(page.getByRole('main').getByRole('alert')).toHaveCount(0);
   await page.goto(`/rfqs/${randomUUID()}`);
-  await expect(page.getByRole('alert')).toHaveText('RFQ not found');
+  await expect(page.getByRole('main').getByRole('alert')).toHaveText('RFQ not found');
   await page.getByRole('link', { name: 'Return to auctions' }).click();
   await expect(page.getByRole('heading', { name: 'British Auctions', exact: true })).toBeVisible();
 });
